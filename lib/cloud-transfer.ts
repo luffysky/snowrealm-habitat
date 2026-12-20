@@ -35,6 +35,8 @@ export class R2CipherStore implements CipherStore {
       region: "auto",
       endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
       credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+      // 瀏覽器直傳密文：不要預簽空 CRC32，否則 R2 拒收實際內容
+      requestChecksumCalculation: "WHEN_REQUIRED",
     });
   }
   presignPut(key: string, bytes: number) {
