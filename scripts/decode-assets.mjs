@@ -17,7 +17,13 @@ function walk(dir, rel) {
     if (statSync(p).isDirectory()) {
       walk(p, join(rel, name));
     } else if (name.endsWith(".b64")) {
-      const out = join(dst, rel, name.slice(0, -4));
+      // assets-b64/app/** and assets-b64/public/** restore to those roots
+      // (favicon / PWA icons); everything else is public/assets art.
+      const relPath = join(rel, name.slice(0, -4));
+      const out =
+        relPath.startsWith("app/") || relPath.startsWith("public/")
+          ? join(root, relPath)
+          : join(dst, relPath);
       mkdirSync(dirname(out), { recursive: true });
       writeFileSync(out, Buffer.from(readFileSync(p, "utf8"), "base64"));
       count++;

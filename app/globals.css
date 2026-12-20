@@ -343,3 +343,26 @@ html,body{overflow-x:clip}
 .legal-links{display:flex;gap:16px;flex-wrap:wrap;margin-top:36px;padding-top:18px;border-top:1px solid var(--line)}
 .session-list{list-style:none;padding:0;display:grid;gap:10px}
 .session-list li{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+
+/* PWA install hint: quiet, dismissible, above safe-area */
+.pwa-hint{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:80;
+  max-width:440px;margin:auto;display:flex;align-items:center;gap:12px;background:var(--paper);
+  border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 16px 40px rgba(23,48,40,.22)}
+.pwa-hint img{border-radius:10px;flex:none}
+.pwa-hint strong{display:block;color:var(--forest-2);font-size:15px}
+.pwa-hint span{font-size:13px;color:var(--muted)}
+.pwa-hint .btn{flex:none;min-height:44px}
+.pwa-hint-close{flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:16px}
+
+/* RWD touch targets: keep interactive elements comfortably tappable */
+@media (pointer:coarse){
+  .btn,.chip{min-height:44px}
+  .nav-links a{padding:8px 2px}
+  .lang-select select{min-height:40px}
+}
+@media (max-width:900px){
+  .nav-links a{display:inline-flex;align-items:center;min-height:40px;padding:4px 2px}
+  .legal-links a{display:inline-flex;align-items:center;min-height:40px}
+  input[type=range]{height:36px}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px;flex:none}
+}
