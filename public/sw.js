@@ -2,7 +2,7 @@
    Strategy: network-first for pages (never stuck on an old version),
    cache-first for immutable static assets. Private gift pages, account
    pages and every API response are NEVER cached. */
-const VERSION = "habitat-v1";
+const VERSION = "habitat-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = ["/", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
