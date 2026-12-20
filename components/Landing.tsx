@@ -29,12 +29,13 @@ export default function Landing() {
           <p className="hero-reveal">{t("heroSub")}</p>
           <div className="hero-cta hero-reveal">
             <Link className="btn gold big" href="/collections/christmas"><Gift size={18} /> {t("startGift")}</Link>
-            <Link className="btn glass big" href="/experience/christmas-cabin-world">{t("explore")}</Link>
+            <Link className="btn glass big" href="/collections/christmas"><TreePine size={18} /> {t("explore")}</Link>
+            <Link className="btn glass-wine big" href="/collections/new-year"><Sparkles size={18} /> {t("exploreNewYear")}</Link>
           </div>
           <small className="hero-reveal">{t("freeLaunch")} · 不需下載 App · 專屬連結＋領取碼私人開啟</small>
         </div>
         <div className="hero-products hero-reveal">
-          {christmas.slice(0, 3).map((p) => (
+          {christmas.slice(0, 2).map((p) => (
             <Link key={p.slug} href={`/product/${p.slug}`} className="hero-product">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.image} alt={p.name} />
@@ -45,23 +46,10 @@ export default function Landing() {
             <span className="hero-product-count">{christmas.length} 款</span>
             <span>聖誕限定全系列<small>靜態・動態・沉浸世界，全部免費首發</small></span>
           </Link>
-        </div>
-      </section>
-
-      <section className="section concept">
-        <SectionTitle eyebrow="The Concept" title="萬物皆可擁有自己的數位寄居所"
-          sub="一張賀卡、一張貼紙、一個紅包、一份禮物——現實中的每件物品，都可以對應一個專屬的私人數位世界。透過專屬連結與領取碼進入，有所有權、有權限、能持續成長。" />
-        <div className="feature-grid">
-          {[
-            { icon: Gift, title: "禮物是一個世界", text: "不是看完就丟的圖片，而是可以走進去互動、收藏、再次造訪的場景。" },
-            { icon: Lock, title: "真正的私人權限", text: "祝福以領取碼加密，沒有領取碼打不開；不是拿到網址就能看的公開頁。" },
-            { icon: Home, title: "收藏進寄居所", text: "收到的禮物住進你的私人空間，聖誕小屋、生日花園、秘密房間，慢慢長成你的世界。" },
-            { icon: QrCode, title: "實體 × 數位", text: "未來的實體賀卡、貼紙與紅包，都能透過 QR Code 連到專屬數位世界。" },
-          ].map((f) => (
-            <article className="feature-card" key={f.title}>
-              <f.icon size={26} /><h3>{f.title}</h3><p>{f.text}</p>
-            </article>
-          ))}
+          <Link href="/collections/new-year" className="hero-product hero-product-all hero-product-newyear">
+            <span className="hero-product-count">{newYear.length} 款</span>
+            <span>過年限定・羊年<small>紅包世界・舞獅・燈籠夜市，提前體驗</small></span>
+          </Link>
         </div>
       </section>
 
@@ -82,6 +70,23 @@ export default function Landing() {
         <p style={{ textAlign: "center", marginTop: 18 }}>
           <Link className="btn gold" href="/collections/new-year">看過年限定全系列</Link>
         </p>
+      </section>
+
+      <section className="section concept">
+        <SectionTitle eyebrow="The Concept" title="萬物皆可擁有自己的數位寄居所"
+          sub="一張賀卡、一張貼紙、一個紅包、一份禮物——現實中的每件物品，都可以對應一個專屬的私人數位世界。透過專屬連結與領取碼進入，有所有權、有權限、能持續成長。" />
+        <div className="feature-grid">
+          {[
+            { icon: Gift, title: "禮物是一個世界", text: "不是看完就丟的圖片，而是可以走進去互動、收藏、再次造訪的場景。" },
+            { icon: Lock, title: "真正的私人權限", text: "祝福以領取碼加密，沒有領取碼打不開；不是拿到網址就能看的公開頁。" },
+            { icon: Home, title: "收藏進寄居所", text: "收到的禮物住進你的私人空間，聖誕小屋、生日花園、秘密房間，慢慢長成你的世界。" },
+            { icon: QrCode, title: "實體 × 數位", text: "未來的實體賀卡、貼紙與紅包，都能透過 QR Code 連到專屬數位世界。" },
+          ].map((f) => (
+            <article className="feature-card" key={f.title}>
+              <f.icon size={26} /><h3>{f.title}</h3><p>{f.text}</p>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section className="section split">

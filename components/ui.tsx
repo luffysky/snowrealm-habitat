@@ -22,6 +22,7 @@ export function Nav() {
     { href: "/shop", label: t("shop") },
     { href: "/cards", label: t("cards") },
     { href: "/collections/christmas", label: t("christmas") },
+    { href: "/collections/new-year", label: t("newYear") },
     { href: "/habitat", label: t("habitat") },
     { href: "/collection", label: t("collection") },
   ];
@@ -81,6 +82,7 @@ export function Footer() {
           <Link href="/shop">禮品商城</Link>
           <Link href="/cards">SnowRealm Cards</Link>
           <Link href="/collections/christmas">聖誕限定系列</Link>
+          <Link href="/collections/new-year">過年限定系列・羊年</Link>
         </div>
         <div>
           <strong>我的世界</strong>

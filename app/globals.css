@@ -33,6 +33,14 @@ button,input,textarea,select{font:inherit}
 .btn.gold{background:linear-gradient(135deg,#d9b877,#b98f45);border-color:#b98f45;color:#2c2110}
 .btn.ghost{background:transparent;color:var(--forest)}
 .btn.glass{background:rgba(255,253,246,.14);border-color:rgba(255,253,246,.55);color:#fff;backdrop-filter:blur(6px)}
+.btn.glass-wine{background:rgba(122,34,51,.72);border-color:rgba(232,207,154,.8);color:#fdf3e3;backdrop-filter:blur(6px)}
+.hero-product-newyear{outline:2px solid rgba(201,163,92,.75)}
+.hero-product-newyear small{color:#8e2438}
+@media (max-width:560px){
+  .hero-cta{gap:10px}
+  .hero-cta .btn.gold{flex-basis:100%;justify-content:center}
+  .hero-cta .btn.glass,.hero-cta .btn.glass-wine{flex:1;justify-content:center;font-size:14.5px;white-space:nowrap;padding-left:8px;padding-right:8px}
+}
 .btn.small{padding:7px 15px;font-size:14px}
 .btn.big{padding:14px 28px;font-size:16.5px}
 .btn:disabled{opacity:.55;cursor:default;transform:none;box-shadow:none}
@@ -479,5 +487,11 @@ html,body{overflow-x:clip}
 .blessing-pick{text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--forest-2);line-height:1.55}
 .blessing-pick.active{border-color:var(--gold);background:#fdf3e3}
 .qr-share{display:grid;justify-items:center;gap:8px;margin:12px 0}
+.qr-designer{display:grid;gap:14px;width:min(520px,100%);text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px}
+.qr-field{display:grid;gap:8px;font-size:14px;font-weight:600;color:var(--forest-2)}
+.qr-field input[type=range]{accent-color:var(--gold);width:100%}
+.qr-swatches{display:flex;gap:10px;flex-wrap:wrap}
+.qr-swatch{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.qr-swatch.active{outline:2px solid var(--gold);outline-offset:2px}
 .reply-box{max-width:560px;margin:22px auto;display:grid;gap:10px;text-align:left}
 .sent-list{display:grid;gap:14px}
