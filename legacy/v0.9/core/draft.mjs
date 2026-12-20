@@ -1,0 +1,3 @@
+import {personalize} from './product.mjs';
+export function encodeDraft(product, fields){return JSON.stringify({schema:1,product:product.id,version:product.version,fields:personalize(product,fields).personalization})}
+export function decodeDraft(product,raw){if(typeof raw!=='string'||raw.length>16000)throw Error('invalid draft');const d=JSON.parse(raw);if(d.schema!==1||d.product!==product.id||d.version!==product.version)throw Error('incompatible draft');return personalize(product,d.fields).personalization}

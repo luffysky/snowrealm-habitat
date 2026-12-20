@@ -1,0 +1,3 @@
+export function validateAssetKey(key){if(typeof key!=='string'||key.length>512||!key.startsWith('assets/')||!/^assets\/[a-zA-Z0-9_./-]+$/.test(key)||key.split('/').some(s=>!s||s==='.'||s==='..'))throw Error('invalid asset key');return key}
+export class PublicAssetStorage {constructor(base='/web/'){this.base=base.replace(/\/$/,'')}url(key){return this.base+'/'+validateAssetKey(key)}}
+export class ObjectAssetStorage {constructor(adapter){if(!adapter||!['put','get','delete'].every(k=>typeof adapter[k]==='function'))throw Error('invalid storage adapter');this.adapter=adapter}put(key,data,options){return this.adapter.put(validateAssetKey(key),data,options)}get(key){return this.adapter.get(validateAssetKey(key))}delete(key){return this.adapter.delete(validateAssetKey(key))}}

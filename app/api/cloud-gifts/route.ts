@@ -1,0 +1,94 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getDb, ensureSchema, sha256Hex } from "@/lib/db";
+import { getCloudConfig, R2CipherStore } from "@/lib/cloud-transfer";
+
+// 模式 C 加密雲端傳送：Neon 只存 metadata（密文位置/狀態），R2 只存密文。
+// 密文長期保留至寄件人撤銷/刪除，不自動到期刪除。含大小上限與速率限制。
+// R2 或 Neon 未配置時 configured:false，UI 停用此模式。
+export async function GET() {
+  const config = getCloudConfig();
+  const dbReady = Boolean(process.env.DATABASE_URL);
+  return NextResponse.json({
+    configured: Boolean(config && dbReady),
+    maxCipherBytes: config?.maxCipherBytes ?? 25 * 1024 * 1024,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  const config = getCloudConfig();
+  const sql = getDb();
+  if (!config || !sql) {
+    return NextResponse.json({ configured: false, error: "cloud_not_configured" }, { status: 503 });
+  }
+  const body = await req.json().catch(() => null);
+  if (!body?.action || !body?.giftId) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  await ensureSchema();
+  // 速率限制：同 IP 每分鐘最多 20 次（in-memory，單 instance 保護；正式版可換 Upstash）
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  if (!rateLimit(ip)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  const store = new R2CipherStore(config);
+  const key = `gifts/${body.giftId}.bin`;
+
+  if (body.action === "register") {
+    if (!body.productSlug || !body.claimCodeHash || !body.ownerToken || !body.cipherBytes) {
+      return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    }
+    if (body.cipherBytes > config.maxCipherBytes) {
+      return NextResponse.json({ error: "cipher_too_large", maxCipherBytes: config.maxCipherBytes }, { status: 413 });
+    }
+    // 數量上限：全站每日建立上限（可設定參數）
+    const today = await sql`SELECT count(*)::int AS n FROM habitat_gifts
+      WHERE cloud_key IS NOT NULL AND created_at > now() - interval '1 day'`;
+    if ((today[0]?.n ?? 0) >= config.maxGiftsPerDay * 20) {
+      return NextResponse.json({ error: "daily_limit_reached" }, { status: 429 });
+    }
+    await sql`INSERT INTO habitat_gifts (id, product_slug, claim_code_hash, owner_token_hash, cloud_key)
+      VALUES (${body.giftId}, ${body.productSlug}, ${body.claimCodeHash},
+        ${await sha256Hex(body.ownerToken)}, ${key})
+      ON CONFLICT (id) DO NOTHING`;
+    return NextResponse.json({
+      configured: true, uploadUrl: await store.presignPut(key, body.cipherBytes),
+    });
+  }
+
+  if (body.action === "claim") {
+    if (!body.claimCodeHash) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    const rows = await sql`SELECT status, claim_code_hash, cloud_key
+      FROM habitat_gifts WHERE id = ${body.giftId}`;
+    if (!rows.length || !rows[0].cloud_key) return NextResponse.json({ found: false }, { status: 404 });
+    if (rows[0].status === "revoked") return NextResponse.json({ revoked: true });
+    if (rows[0].claim_code_hash !== body.claimCodeHash) {
+      return NextResponse.json({ valid: false }, { status: 403 });
+    }
+    await sql`UPDATE habitat_gifts SET status = 'claimed', claimed_at = now() WHERE id = ${body.giftId}`;
+    return NextResponse.json({ valid: true, downloadUrl: await store.presignGet(rows[0].cloud_key) });
+  }
+
+  if (body.action === "revoke") {
+    if (!body.ownerToken) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    const rows = await sql`UPDATE habitat_gifts SET status = 'revoked'
+      WHERE id = ${body.giftId} AND owner_token_hash = ${await sha256Hex(body.ownerToken)}
+      RETURNING cloud_key`;
+    if (rows.length && rows[0].cloud_key) await store.delete(rows[0].cloud_key).catch(() => {});
+    return NextResponse.json({ revoked: rows.length > 0 });
+  }
+  if (body.action === "report") {
+    // 收件人刪除請求 / 濫用檢舉：記錄待管理員查核，不直接刪（避免惡意刪除他人禮物）
+    await sql`CREATE TABLE IF NOT EXISTS habitat_reports (
+      id BIGSERIAL PRIMARY KEY, gift_id TEXT NOT NULL, reason TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+    await sql`INSERT INTO habitat_reports (gift_id, reason)
+      VALUES (${body.giftId}, ${String(body.reason ?? "").slice(0, 500)})`;
+    return NextResponse.json({ reported: true });
+  }
+  return NextResponse.json({ error: "unknown_action" }, { status: 400 });
+}
+
+const hits = new Map<string, number[]>();
+function rateLimit(ip: string): boolean {
+  const now = Date.now();
+  const list = (hits.get(ip) ?? []).filter((t) => now - t < 60000);
+  list.push(now);
+  hits.set(ip, list);
+  return list.length <= 20;
+}

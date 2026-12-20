@@ -1,0 +1,295 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Copy, Check, Gift, ShieldCheck, Send, CloudUpload, HardDrive, Link2 } from "lucide-react";
+import type { Product } from "@/lib/products";
+import { presetMessages } from "@/lib/products";
+import Experience from "./Experience";
+import Editor from "./Editor";
+import { encryptGift, generateClaimCode, generateGiftId, hashClaimCode } from "@/lib/gift-crypto";
+import { registerIntent } from "@/lib/store";
+import {
+  defaultDesign, CUSTOM_BG_PAYLOAD_LIMIT, type CardDesign,
+} from "@/lib/design";
+import { mediaGet, formatBytes } from "@/lib/media-library";
+import { cloudStatus, uploadCloudGift, revokeCloudGift, type CloudStatus } from "@/lib/cloud-client";
+
+type Mode = "local" | "embed" | "cloud";
+
+export default function Studio({ product }: { product: Product }) {
+  const [recipient, setRecipient] = useState("");
+  const [sender, setSender] = useState("");
+  const [message, setMessage] = useState(presetMessages[0]);
+  const [design, setDesign] = useState<CardDesign>(defaultDesign());
+  const [selectedSticker, setSelectedSticker] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>("embed");
+  const [consent, setConsent] = useState(false);
+  const [cloud, setCloud] = useState<CloudStatus>({ configured: false });
+  const [created, setCreated] = useState<{
+    link: string; code: string; giftId: string; ownerToken: string; cloud: boolean; mode: Mode;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState("");
+  const [error, setError] = useState("");
+  const [revoked, setRevoked] = useState(false);
+  const draftKey = `habitat-draft-${product.slug}`;
+
+  // 草稿自動保存本機（媒體只存 ID，不重複存 Blob）
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(draftKey) || "null");
+      if (saved) {
+        setRecipient(saved.recipient ?? ""); setSender(saved.sender ?? "");
+        setMessage(saved.message ?? presetMessages[0]);
+        if (saved.design) setDesign(saved.design);
+      }
+    } catch { /* ignore */ }
+    cloudStatus().then((s) => { setCloud(s); if (s.configured) setMode("cloud"); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const id = setTimeout(() => {
+      try { localStorage.setItem(draftKey, JSON.stringify({ recipient, sender, message, design })); } catch { /* 容量滿時略過 */ }
+    }, 400);
+    return () => clearTimeout(id);
+  }, [recipient, sender, message, design, draftKey]);
+
+  const data = {
+    recipient: recipient.trim() || "重要的人",
+    sender: sender.trim() || "你的名字",
+    message: message.trim() || presetMessages[0],
+    photo: null,
+  };
+  const hasLocalMedia = design.background.type !== "illustration";
+  const embedBytes = design.background.image?.length ?? 0;
+  const embedTooLarge = hasLocalMedia && embedBytes > CUSTOM_BG_PAYLOAD_LIMIT;
+
+  const createGift = async () => {
+    setError("");
+    if (mode === "local") {
+      setError("本機模式不建立連結：請用預覽下方匯出 PNG/GIF/影片，自己用 LINE 等傳送給收件人。");
+      return;
+    }
+    if (hasLocalMedia && !consent) {
+      setError("這份禮物含你的本機媒體。請先勾選同意將壓縮後媒體放入加密禮物資料，收件人才能看到；不同意請改用本機匯出模式。");
+      return;
+    }
+    if (mode === "embed" && embedTooLarge) {
+      setError(`媒體壓縮後約 ${formatBytes(embedBytes * 0.75)}，超過連結內嵌上限（約 ${formatBytes(CUSTOM_BG_PAYLOAD_LIMIT * 0.75)}）。請降低畫質、改用封面幀，或改用本機匯出 / 加密雲端傳送。`);
+      return;
+    }
+    setBusy(true);
+    try {
+      const giftId = generateGiftId();
+      const code = generateClaimCode();
+      const ownerToken = generateGiftId() + generateGiftId();
+      const claimCodeHash = await hashClaimCode(code, giftId);
+
+      if (mode === "cloud") {
+        if (!cloud.configured) throw new Error("加密雲端傳送尚未啟用（R2/Neon 憑證未配置），請改用其他模式。");
+        // 禮物包：JSON + 本機媒體原始檔（影片片段原檔），整包瀏覽器端加密後只上傳密文
+        let mediaBase64: string | null = null;
+        let mediaMime: string | null = null;
+        if (design.background.mediaId) {
+          const item = await mediaGet(design.background.mediaId);
+          if (item) {
+            const buf = new Uint8Array(await item.blob.arrayBuffer());
+            mediaBase64 = btoa(String.fromCharCode(...buf.subarray(0, 0))) // placeholder replaced below
+            mediaMime = item.mime;
+            // 分段轉 base64 避免堆疊溢位
+            let binary = "";
+            for (let i = 0; i < buf.length; i += 32768) {
+              binary += String.fromCharCode(...buf.subarray(i, i + 32768));
+            }
+            mediaBase64 = btoa(binary);
+          }
+        }
+        const bundle = new TextEncoder().encode(JSON.stringify({
+          productSlug: product.slug, ...data, design, mediaBase64, mediaMime,
+          createdAt: new Date().toISOString(),
+        }));
+        await uploadCloudGift({
+          giftId, productSlug: product.slug, code, ownerToken, claimCodeHash, bundle,
+        });
+        const link = `${window.location.origin}/gift/${giftId}#cloud=1`;
+        setCreated({ link, code, giftId, ownerToken, cloud: true, mode });
+      } else {
+        // 模式 B：加密 payload 內嵌（影片只放封面幀，收件人看到封面＋特效貼紙文字）
+        const embedDesign: CardDesign = design.background.type === "video"
+          ? { ...design, background: { ...design.background, type: "custom", mediaId: null } }
+          : design;
+        const encrypted = await encryptGift(
+          { productSlug: product.slug, ...data, design: embedDesign, createdAt: new Date().toISOString() }, code,
+        );
+        const link = `${window.location.origin}/gift/${giftId}#p=${encrypted}`;
+        let cloudRegistered = false;
+        try {
+          const res = await fetch("/api/gifts", {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ action: "register", giftId, productSlug: product.slug, claimCodeHash, ownerToken }),
+          });
+          cloudRegistered = Boolean((await res.json().catch(() => ({}))).stored);
+        } catch { cloudRegistered = false; }
+        setCreated({ link, code, giftId, ownerToken, cloud: cloudRegistered, mode });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "建立禮物時發生問題，請再試一次。");
+    } finally { setBusy(false); }
+  };
+
+  const copy = async (text: string, label: string) => {
+    await navigator.clipboard.writeText(text).catch(() => {});
+    setCopied(label);
+    setTimeout(() => setCopied(""), 2000);
+  };
+
+  const revoke = async () => {
+    if (!created) return;
+    if (created.mode === "cloud") {
+      if (await revokeCloudGift(created.giftId, created.ownerToken)) setRevoked(true);
+      else setError("撤銷失敗，請稍後再試。");
+      return;
+    }
+    const res = await fetch("/api/gifts", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "revoke", giftId: created.giftId, ownerToken: created.ownerToken }),
+    }).catch(() => null);
+    const ok = res ? Boolean((await res.json().catch(() => ({}))).revoked) : false;
+    if (ok) setRevoked(true);
+    else setError("撤銷失敗：雲端登記未啟用時，連結無法由伺服器撤銷，請勿再傳送領取碼。");
+  };
+
+  if (product.access === "intent") return <IntentPanel product={product} />;
+
+  return (
+    <div className="studio-grid">
+      <form className="studio-form" onSubmit={(e) => { e.preventDefault(); createGift(); }}>
+        <h2>客製你的禮物</h2>
+        <label>收件人名字
+          <input value={recipient} onChange={(e) => setRecipient(e.target.value)} maxLength={40} placeholder="例如：小妍" required />
+        </label>
+        <label>寄件人名字
+          <input value={sender} onChange={(e) => setSender(e.target.value)} maxLength={40} placeholder="例如：帥哥" required />
+        </label>
+        <label>祝福語
+          <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={600} rows={3} required />
+        </label>
+        <div className="preset-row">
+          {presetMessages.map((m, i) => (
+            <button type="button" key={i} className={message === m ? "chip active" : "chip"} onClick={() => setMessage(m)}>
+              祝福範本 {i + 1}
+            </button>
+          ))}
+        </div>
+
+        <Editor design={design} setDesign={setDesign}
+          selectedSticker={selectedSticker} setSelectedSticker={setSelectedSticker} />
+
+        <fieldset className="mode-box">
+          <legend>贈送方式（媒體怎麼到收件人手上）</legend>
+          <label className={mode === "local" ? "mode-option active" : "mode-option"}>
+            <input type="radio" name="mode" checked={mode === "local"} onChange={() => setMode("local")} />
+            <span><HardDrive size={16} /> <strong>A. 本機收藏 / 匯出</strong>
+              <small>媒體只在本機。用預覽下方匯出 PNG/GIF/影片，自己用 LINE 等傳送；收件人看檔案，沒有互動世界。</small></span>
+          </label>
+          <label className={mode === "embed" ? "mode-option active" : "mode-option"}>
+            <input type="radio" name="mode" checked={mode === "embed"} onChange={() => setMode("embed")} />
+            <span><Link2 size={16} /> <strong>B. 加密連結內嵌</strong>
+              <small>小圖片壓縮後放入加密禮物資料，收件人輸領取碼在本機解密。影片只放封面幀。
+                {hasLocalMedia && `目前媒體約 ${formatBytes(embedBytes * 0.75)}，上限約 ${formatBytes(CUSTOM_BG_PAYLOAD_LIMIT * 0.75)}${embedTooLarge ? "（已超限）" : ""}，連結會變長。`}</small></span>
+          </label>
+          <label className={mode === "cloud" ? "mode-option active" : "mode-option"}>
+            <input type="radio" name="mode" checked={mode === "cloud"} disabled={!cloud.configured}
+              onChange={() => setMode("cloud")} />
+            <span><CloudUpload size={16} /> <strong>C. 加密雲端傳送（推薦）</strong>
+              <small>{cloud.configured
+                ? `瀏覽器端先加密，只上傳密文，我們看不到明文。密文長期保留，直到你撤銷刪除為止。`
+                : "加密雲端傳送尚未啟用（R2/Neon 憑證未配置），目前停用，不會假裝上傳成功。"}</small></span>
+          </label>
+          {hasLocalMedia && mode !== "local" && (
+            <label className="check-row">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              我同意將壓縮後的本機媒體放入加密禮物資料傳給收件人（未同意則收件人看不到該媒體）
+            </label>
+          )}
+        </fieldset>
+
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn gold big" type="submit" disabled={busy || mode === "local"}>
+          <Gift size={18} /> {busy ? "建立中…" : mode === "local" ? "本機模式：請用預覽下方匯出" : "免費領取並建立專屬禮物"}
+        </button>
+        <p className="privacy-note">
+          <ShieldCheck size={15} /> 草稿自動保存本機。祝福與媒體在瀏覽器端加密，領取碼不進網址，
+          連結與領取碼請分開傳給收件人。
+        </p>
+        {created && (
+          <div className="created-box" role="status">
+            <h3>禮物建立好了</h3>
+            <label>專屬禮物連結
+              <span className="copy-row">
+                <input readOnly value={created.link} onFocus={(e) => e.target.select()} />
+                <button type="button" className="btn small" onClick={() => copy(created.link, "link")}>
+                  {copied === "link" ? <Check size={16} /> : <Copy size={16} />} 複製
+                </button>
+              </span>
+            </label>
+            <label>領取碼（另外傳給收件人，不要和連結放同一則訊息）
+              <span className="copy-row">
+                <input readOnly value={created.code} onFocus={(e) => e.target.select()} />
+                <button type="button" className="btn small" onClick={() => copy(created.code, "code")}>
+                  {copied === "code" ? <Check size={16} /> : <Copy size={16} />} 複製
+                </button>
+              </span>
+            </label>
+            <button type="button" className="btn ghost small" onClick={() =>
+              copy(`我準備了一份聖誕禮物給你，打開連結後輸入領取碼就能開啟：\n${created.link}`, "share")}>
+              <Send size={15} /> {copied === "share" ? "已複製分享文案" : "複製分享文案"}
+            </button>
+            <p className="privacy-note">
+              {created.mode === "cloud"
+                ? "加密雲端傳送：伺服器只存密文，長期保留直到你撤銷刪除。"
+                : created.cloud
+                  ? "雲端登記已啟用：領取與撤銷由伺服器驗證。"
+                  : "雲端登記尚未啟用：禮物以加密連結＋領取碼運作，伺服器撤銷待資料庫開通後啟用。"}
+            </p>
+            {(created.cloud || created.mode === "cloud") && !revoked && (
+              <button type="button" className="btn ghost small danger" onClick={revoke}>撤銷這份禮物</button>
+            )}
+            {revoked && <p className="error">這份禮物已撤銷{created.mode === "cloud" ? "，雲端密文已刪除" : ""}，收件人無法再開啟。</p>}
+          </div>
+        )}
+      </form>
+      <div className="studio-preview">
+        <span className="eyebrow">即時預覽 · {product.kindLabel}（貼紙可直接拖曳）</span>
+        <Experience product={product} data={data} design={design} autoOpen
+          interactiveStickers onSelectSticker={setSelectedSticker} selectedSticker={selectedSticker}
+          onStickerMove={(uid, x, y) => setDesign({
+            ...design,
+            stickers: design.stickers.map((s) => (s.uid === uid ? { ...s, x, y } : s)),
+          })} />
+      </div>
+    </div>
+  );
+}
+
+export function IntentPanel({ product }: { product: Product }) {
+  const [contact, setContact] = useState("");
+  const [done, setDone] = useState<null | { cloud: boolean }>(null);
+  return (
+    <div className="intent-panel">
+      <h2>{product.name}</h2>
+      <p>這是精品款，首發價格確認中。先登記意願，開放時優先通知你；登記完全免費，不會收費，也不會自動扣款。</p>
+      {done ? (
+        <p className="success" role="status">
+          <Check size={17} /> 登記完成{done.cloud ? "，已存入雲端名單" : "（目前保存在這台裝置，雲端名單開通後同步）"}。開放時會通知你。
+        </p>
+      ) : (
+        <form onSubmit={async (e) => { e.preventDefault(); setDone(await registerIntent(product.slug, contact.trim())); }}>
+          <label>Email 或 LINE ID
+            <input value={contact} onChange={(e) => setContact(e.target.value)} required maxLength={120} placeholder="留下聯絡方式" />
+          </label>
+          <button className="btn gold" type="submit">登記意願</button>
+        </form>
+      )}
+    </div>
+  );
+}
