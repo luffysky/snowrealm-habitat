@@ -1,0 +1,1 @@
+{"framework":null,"buildCommand":"node scripts/build.mjs","outputDirectory":"dist","installCommand":"npm install --ignore-scripts","headers":[{"source":"/(.*)","headers":[{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"no-referrer"}]}]}
