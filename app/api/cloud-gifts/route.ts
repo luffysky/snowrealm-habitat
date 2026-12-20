@@ -51,6 +51,29 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // 直傳 R2 被瀏覽器/CORS 擋時的備援：密文經本站 API 轉存（仍只有密文，伺服器看不到明文）。
+  // 受平台請求體積限制，僅適合約 3MB 內密文；大檔仍走簽名直傳。
+  if (body.action === "upload") {
+    if (!body.ownerToken || !body.cipherBase64) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    const rows = await sql`SELECT id FROM habitat_gifts
+      WHERE id = ${body.giftId} AND owner_token_hash = ${await sha256Hex(body.ownerToken)}`;
+    if (!rows.length) return NextResponse.json({ error: "not_found" }, { status: 404 });
+    const bytes = Buffer.from(String(body.cipherBase64), "base64");
+    if (bytes.length > 3.2 * 1024 * 1024) return NextResponse.json({ error: "cipher_too_large_for_proxy" }, { status: 413 });
+    await store.put(key, new Uint8Array(bytes));
+    return NextResponse.json({ uploaded: true, bytes: bytes.length });
+  }
+  if (body.action === "download") {
+    if (!body.claimCodeHash) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    const rows = await sql`SELECT status, claim_code_hash, cloud_key
+      FROM habitat_gifts WHERE id = ${body.giftId}`;
+    if (!rows.length || !rows[0].cloud_key) return NextResponse.json({ found: false }, { status: 404 });
+    if (rows[0].status === "revoked") return NextResponse.json({ revoked: true });
+    if (rows[0].claim_code_hash !== body.claimCodeHash) return NextResponse.json({ valid: false }, { status: 403 });
+    const bytes = await store.getBytes(rows[0].cloud_key);
+    return NextResponse.json({ valid: true, cipherBase64: Buffer.from(bytes).toString("base64") });
+  }
+
   if (body.action === "claim") {
     if (!body.claimCodeHash) return NextResponse.json({ error: "bad_request" }, { status: 400 });
     const rows = await sql`SELECT status, claim_code_hash, cloud_key

@@ -60,6 +60,19 @@ export async function uploadCloudGift(params: {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.uploadUrl) throw new Error(data.error ?? "cloud_register_failed");
+  const proxyUpload = async () => {
+    let binary = "";
+    for (let i = 0; i < cipher.length; i += 32768) binary += String.fromCharCode(...cipher.subarray(i, i + 32768));
+    const r = await fetch("/api/cloud-gifts", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "upload", giftId: params.giftId, ownerToken: params.ownerToken, cipherBase64: btoa(binary) }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.uploaded) throw new Error(d.error ?? "cipher_upload_failed");
+  };
+  if (cipher.length <= 3.2 * 1024 * 1024) {
+    try { await proxyUpload(); return { ok: true }; } catch { /* 改走直傳 */ }
+  }
   // XHR 上傳進度與預估時間（超大檔不設硬上限）
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -89,10 +102,24 @@ export async function downloadCloudGift(giftId: string, code: string, claimCodeH
   const data = await res.json().catch(() => ({}));
   if (data.revoked) throw new Error("revoked");
   if (!res.ok || !data.downloadUrl) throw new Error(data.error ?? "cloud_claim_failed");
-  const cipherRes = await fetch(data.downloadUrl);
-  if (!cipherRes.ok) throw new Error("cipher_download_failed");
-  const cipher = new Uint8Array(await cipherRes.arrayBuffer());
-  return decryptBytes(cipher, code);
+  try {
+    const cipherRes = await fetch(data.downloadUrl);
+    if (!cipherRes.ok) throw new Error("cipher_download_failed");
+    const cipher = new Uint8Array(await cipherRes.arrayBuffer());
+    return decryptBytes(cipher, code);
+  } catch {
+    const r = await fetch("/api/cloud-gifts", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "download", giftId, claimCodeHash }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (d.revoked) throw new Error("revoked");
+    if (!r.ok || !d.cipherBase64) throw new Error(d.error ?? "cipher_download_failed");
+    const bin = atob(d.cipherBase64);
+    const cipher = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) cipher[i] = bin.charCodeAt(i);
+    return decryptBytes(cipher, code);
+  }
 }
 
 export async function revokeCloudGift(giftId: string, ownerToken: string): Promise<boolean> {

@@ -50,6 +50,18 @@ export class R2CipherStore implements CipherStore {
       Bucket: this.config.bucket, Key: key,
     }), { expiresIn: 600 });
   }
+  async put(key: string, bytes: Uint8Array) {
+    await this.client.send(new PutObjectCommand({
+      Bucket: this.config.bucket, Key: key, Body: bytes,
+      ContentType: "application/octet-stream",
+    }));
+  }
+  async getBytes(key: string): Promise<Uint8Array> {
+    const out = await this.client.send(new GetObjectCommand({
+      Bucket: this.config.bucket, Key: key,
+    }));
+    return new Uint8Array(await out.Body!.transformToByteArray());
+  }
   async delete(key: string) {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }));
   }
@@ -62,5 +74,10 @@ export class MemoryCipherStore implements CipherStore {
   async presignGet(key: string) { return `memory://get/${key}`; }
   async put(key: string, bytes: Uint8Array) { this.objects.set(key, bytes); }
   async get(key: string) { return this.objects.get(key) ?? null; }
+  async getBytes(key: string): Promise<Uint8Array> {
+    const bytes = this.objects.get(key);
+    if (!bytes) throw new Error("not_found");
+    return bytes;
+  }
   async delete(key: string) { this.objects.delete(key); }
 }
