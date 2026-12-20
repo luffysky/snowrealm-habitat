@@ -1,0 +1,3 @@
+import {compileScene} from './scene.mjs';
+export function compileProduct(input,registry){const p=structuredClone(input);if(!/^[a-z][a-z0-9_-]{0,63}$/.test(p.id)||!Number.isInteger(p.version)||p.version<1)throw Error('invalid product');p.scene=compileScene(p.scene);if(!Array.isArray(p.assets)||!p.assets.length)throw Error('missing assets');for(const a of p.assets)registry.get(a.id,a.version);return p}
+export function personalize(product,fields){const name=fields.name?.trim(),message=fields.message?.trim();if(typeof name!=='string'||!name||name.length>60||typeof message!=='string'||!message||message.length>2000)throw Error('invalid personalization');return {...structuredClone(product),personalization:{name,message}}}
