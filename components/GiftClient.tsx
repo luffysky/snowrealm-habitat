@@ -5,6 +5,7 @@ import { Mail, Lock, ShieldCheck } from "lucide-react";
 import { decryptGift, hashClaimCode, validateGiftPayload, type GiftPayload } from "@/lib/gift-crypto";
 import { getProduct } from "@/lib/products";
 import Experience from "./Experience";
+import { ReplyBox } from "./Reply";
 import { SnowCanvas } from "./ui";
 import { downloadCloudGift, reportCloudGift } from "@/lib/cloud-client";
 import { mediaPut } from "@/lib/media-library";
@@ -91,6 +92,7 @@ export default function GiftClient({ giftId }: { giftId: string }) {
         <span className="eyebrow">SnowRealm Cards · 專屬禮物</span>
         <h1>{product.name}</h1>
         <Experience product={product} data={payload} giftId={giftId} autoOpen design={payload.design} />
+        <ReplyBox giftId={giftId} code={code} senderName={payload.sender} productSlug={product.slug} />
         <p className="gift-cta">喜歡這份心意嗎？你也可以為重要的人準備一份。</p>
         <Link className="btn gold" href={`/studio/${product.slug}`}>我也要送一份</Link>
       </div>

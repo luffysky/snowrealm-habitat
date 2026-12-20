@@ -10,7 +10,7 @@ export interface GiftPayload {
 }
 export function generateClaimCode(): string;
 export function generateGiftId(): string;
-export function encryptGift(payload: GiftPayload, code: string): Promise<string>;
-export function decryptGift(encrypted: string, code: string): Promise<GiftPayload>;
+export function encryptGift(payload: GiftPayload | Record<string, unknown>, code: string): Promise<string>;
+export function decryptGift(encrypted: string, code: string): Promise<GiftPayload & Record<string, unknown>>;
 export function hashClaimCode(code: string, giftId: string): Promise<string>;
 export function validateGiftPayload(p: unknown): boolean;

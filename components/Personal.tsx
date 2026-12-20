@@ -6,6 +6,7 @@ import { loadCollection, removeFromCollection, loadProfile, saveProfile, type Co
 import { getProduct } from "@/lib/products";
 import { useLang } from "@/lib/i18n";
 import MediaLibrary from "./MediaLibrary";
+import { SentGifts } from "./Reply";
 
 function useCollection() {
   const [list, setList] = useState<CollectedGift[]>([]);
@@ -40,6 +41,7 @@ export function HabitatClient() {
         </div>
       )}
       <p className="privacy-note">目前收藏保存在這台裝置。雲端帳號與跨裝置同步開放後，會提供搬移方式，不會遺失你的收藏。</p>
+      <SentGifts />
       <MediaLibrary />
     </div>
   );
@@ -91,6 +93,7 @@ export function CollectionClient() {
           ))}
         </div>
       )}
+      <SentGifts />
     </div>
   );
 }

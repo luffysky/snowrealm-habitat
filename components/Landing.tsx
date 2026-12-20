@@ -33,13 +33,17 @@ export default function Landing() {
           <small className="hero-reveal">{t("freeLaunch")} · 不需下載 App · 專屬連結＋領取碼私人開啟</small>
         </div>
         <div className="hero-products hero-reveal">
-          {christmas.map((p) => (
+          {christmas.slice(0, 3).map((p) => (
             <Link key={p.slug} href={`/product/${p.slug}`} className="hero-product">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.image} alt={p.name} />
               <span>{p.name}<small>{p.kindLabel} · 聖誕首發免費</small></span>
             </Link>
           ))}
+          <Link href="/collections/christmas" className="hero-product hero-product-all">
+            <span className="hero-product-count">{christmas.length} 款</span>
+            <span>聖誕限定全系列<small>靜態・動態・沉浸世界，全部免費首發</small></span>
+          </Link>
         </div>
       </section>
 
@@ -62,7 +66,7 @@ export default function Landing() {
 
       <section className="section tint">
         <SectionTitle eyebrow="Christmas Collection" title="聖誕限定系列"
-          sub="三種體驗層次：精緻靜態賀卡、Anime.js 動態賀卡、沉浸式聖誕小屋世界。聖誕首發免費領取。" />
+          sub={`共 ${christmas.length} 款聖誕限定：精緻靜態賀卡、Anime.js 動態賀卡、沉浸式聖誕小屋世界。聖誕首發免費領取。`} />
         <div className="product-grid">
           {christmas.map((p) => <ProductCard key={p.slug} product={p} />)}
         </div>

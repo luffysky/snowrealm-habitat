@@ -52,3 +52,23 @@ export function loadProfile(): { name: string; email: string } {
 export function saveProfile(p: { name: string; email: string }) {
   localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
 }
+
+export interface SentGift {
+  giftId: string; code: string; ownerToken: string;
+  productSlug: string; recipient: string; sender: string; createdAt: string;
+}
+const SENT_KEY = "habitat-sent-v1";
+export function loadSent(): SentGift[] {
+  try { return JSON.parse(localStorage.getItem(SENT_KEY) || "[]"); } catch { return []; }
+}
+export function addSent(gift: SentGift): SentGift[] {
+  const list = loadSent().filter((g) => g.giftId !== gift.giftId);
+  list.unshift(gift);
+  localStorage.setItem(SENT_KEY, JSON.stringify(list.slice(0, 50)));
+  return list;
+}
+export function removeSent(giftId: string): SentGift[] {
+  const list = loadSent().filter((g) => g.giftId !== giftId);
+  localStorage.setItem(SENT_KEY, JSON.stringify(list));
+  return list;
+}

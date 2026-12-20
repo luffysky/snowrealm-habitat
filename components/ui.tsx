@@ -5,6 +5,7 @@ import { Globe, Home, Gift, Menu, Sparkles, TreePine, User, X } from "lucide-rea
 import { usePathname } from "next/navigation";
 import { useLang, langLabels, Lang } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
+import { createMusicPlayer } from "@/lib/music";
 
 export function Nav() {
   const { t, lang, setLang } = useLang();
@@ -169,44 +170,20 @@ export function SnowCanvas({ density = 90 }: { density?: number }) {
   return <canvas ref={ref} className="snow-canvas" aria-hidden="true" />;
 }
 
-/** WebAudio 原創音樂盒旋律（無外部音檔） */
-export function useMusicBox() {
+/** 音樂庫播放（公版旋律自製編曲＋原創，見 lib/music.ts） */
+export function useMusicBox(trackId?: string) {
   const [playing, setPlaying] = useState(false);
-  const ctxRef = useRef<AudioContext | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stop = () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = null;
-    ctxRef.current?.close().catch(() => {});
-    ctxRef.current = null;
-    setPlaying(false);
-  };
+  const playerRef = useRef<ReturnType<typeof createMusicPlayer> | null>(null);
+  const stop = () => { playerRef.current?.stop(); playerRef.current = null; setPlaying(false); };
   const toggle = () => {
     if (playing) return stop();
-    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AC();
-    ctxRef.current = ctx;
-    // 原創音樂盒琶音：C 大調冬夜進行
-    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 587.33, 659.25, 523.25, 440, 523.25, 659.25];
-    let i = 0;
-    const playNote = () => {
-      if (!ctxRef.current) return;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = notes[i % notes.length];
-      gain.gain.setValueAtTime(0.12, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.4);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(); osc.stop(ctx.currentTime + 1.5);
-      i += 1;
-    };
-    playNote();
-    timerRef.current = setInterval(playNote, 620);
+    if (trackId === "none") return;
+    playerRef.current = createMusicPlayer(trackId);
+    playerRef.current.start();
     setPlaying(true);
   };
-  useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current); ctxRef.current?.close().catch(() => {}); }, []);
-  return { playing, toggle };
+  useEffect(() => () => playerRef.current?.stop(), []);
+  return { playing, toggle, stop };
 }
 
 export function SectionTitle({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {

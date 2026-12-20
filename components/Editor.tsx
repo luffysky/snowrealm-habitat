@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
-import { Shuffle, RotateCcw, Trash2, FlipHorizontal2, ArrowUp, ArrowDown, ImageIcon, Sparkles, Sticker, Type } from "lucide-react";
+import { Shuffle, RotateCcw, Trash2, FlipHorizontal2, ArrowUp, ArrowDown, ImageIcon, Sparkles, Sticker, Type, Play } from "lucide-react";
 import {
   effectCatalog, stickerCatalog, stickerSrc, defaultDesign, randomDesign,
+  textStyleCatalog, textAnimCatalog, officialBackgrounds,
   type CardDesign, type EffectId,
 } from "@/lib/design";
 import { compressImage, formatBytes, type MediaItem } from "@/lib/media-library";
@@ -109,7 +110,17 @@ export default function Editor({ design, setDesign, selectedSticker, setSelected
           <div className="preset-row">
             <button type="button" className={bg.type === "illustration" ? "chip active" : "chip"}
               onClick={() => setBg({ type: "illustration", image: null, mediaId: null })}>我們的插畫背景</button>
-            <span className="chip-note">或從本機媒體庫選自己的圖片 / 影片</span>
+            <span className="chip-note">或選官方背景素材，或從本機媒體庫選自己的圖片 / 影片</span>
+          </div>
+          <div className="bg-grid">
+            {officialBackgrounds.map((b) => (
+              <button key={b.src} type="button" title={b.name}
+                className={bg.type === "illustration" && bg.image === b.src ? "bg-pick active" : "bg-pick"}
+                onClick={() => setBg({ type: "illustration", image: b.src, mediaId: null })}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={b.src} alt={b.name} loading="lazy" /><span>{b.name}</span>
+              </button>
+            ))}
           </div>
           <MediaLibrary compact onPick={pickMedia} />
           {bgNote && <p className="success" role="status">{bgNote}</p>}
@@ -198,6 +209,29 @@ export default function Editor({ design, setDesign, selectedSticker, setSelected
 
       {tab === "text" && (
         <div className="editor-panel">
+          <p className="privacy-note">特效文字樣式（套用在你自訂的收件人、祝福與寄件人文字）</p>
+          <div className="tx-style-grid">
+            {textStyleCatalog.map((st) => (
+              <button key={st.id} type="button"
+                className={(design.text.style ?? "classic") === st.id ? "tx-style-pick active" : "tx-style-pick"}
+                onClick={() => setText({ style: st.id })}>
+                <span className={`tx-style-${st.id}`} style={{ color: "#fdf8ec" }}>聖誕快樂</span>
+                <span style={{ display: "block", fontSize: 11, color: "#e8cf9e", fontWeight: 400 }}>{st.name}</span>
+              </button>
+            ))}
+          </div>
+          <p className="privacy-note">文字動畫（收件人開啟與 GIF／影片匯出都會呈現）</p>
+          <div className="preset-row">
+            {textAnimCatalog.map((a) => (
+              <button key={a.id} type="button" className={(design.text.anim ?? "none") === a.id ? "chip active" : "chip"}
+                onClick={() => setText({ anim: a.id, replayAt: Date.now() })}>{a.name}</button>
+            ))}
+            <button type="button" className="btn ghost small" onClick={() => setText({ replayAt: Date.now() })}>
+              <Play size={14} /> 重播預覽
+            </button>
+          </div>
+          {(design.text.anim ?? "none") !== "none" &&
+            slider("動畫速度", design.text.animSpeed ?? 50, 10, 100, 1, (v) => setText({ animSpeed: v }))}
           <div className="preset-row">
             {([["serif", "襯線體"], ["sans", "無襯線體"], ["hand", "楷體"]] as const).map(([f, label]) => (
               <button key={f} type="button" className={design.text.font === f ? "chip active" : "chip"}

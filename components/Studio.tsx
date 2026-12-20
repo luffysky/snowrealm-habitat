@@ -1,12 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Copy, Check, Gift, ShieldCheck, Send, CloudUpload, HardDrive, Link2 } from "lucide-react";
+import { Copy, Check, Gift, ShieldCheck, Send, CloudUpload, HardDrive, Link2, Music, VolumeX } from "lucide-react";
 import type { Product } from "@/lib/products";
 import { presetMessages } from "@/lib/products";
 import Experience from "./Experience";
 import Editor from "./Editor";
 import { encryptGift, generateClaimCode, generateGiftId, hashClaimCode } from "@/lib/gift-crypto";
-import { registerIntent } from "@/lib/store";
+import { registerIntent, addSent } from "@/lib/store";
+import { blessingCategories } from "@/lib/blessings";
+import { musicTracks } from "@/lib/music";
+import { useMusicBox } from "./ui";
+import QrShare from "./QrShare";
 import {
   defaultDesign, CUSTOM_BG_PAYLOAD_LIMIT, type CardDesign,
 } from "@/lib/design";
@@ -19,7 +23,7 @@ export default function Studio({ product }: { product: Product }) {
   const [recipient, setRecipient] = useState("");
   const [sender, setSender] = useState("");
   const [message, setMessage] = useState(presetMessages[0]);
-  const [design, setDesign] = useState<CardDesign>(defaultDesign());
+  const [design, setDesign] = useState<CardDesign>(() => defaultDesign(product.motion?.effect));
   const [selectedSticker, setSelectedSticker] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("embed");
   const [consent, setConsent] = useState(false);
@@ -28,6 +32,8 @@ export default function Studio({ product }: { product: Product }) {
     link: string; code: string; giftId: string; ownerToken: string; cloud: boolean; mode: Mode;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [blessingCat, setBlessingCat] = useState(blessingCategories[0].id);
+  const musicPreview = useMusicBox(design.music);
   const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
   const [revoked, setRevoked] = useState(false);
@@ -112,6 +118,7 @@ export default function Studio({ product }: { product: Product }) {
         });
         const link = `${window.location.origin}/gift/${giftId}#cloud=1`;
         setCreated({ link, code, giftId, ownerToken, cloud: true, mode });
+        addSent({ giftId, code, ownerToken, productSlug: product.slug, recipient, sender, createdAt: new Date().toISOString() });
       } else {
         // 模式 B：加密 payload 內嵌（影片只放封面幀，收件人看到封面＋特效貼紙文字）
         const embedDesign: CardDesign = design.background.type === "video"
@@ -130,6 +137,7 @@ export default function Studio({ product }: { product: Product }) {
           cloudRegistered = Boolean((await res.json().catch(() => ({}))).stored);
         } catch { cloudRegistered = false; }
         setCreated({ link, code, giftId, ownerToken, cloud: cloudRegistered, mode });
+        addSent({ giftId, code, ownerToken, productSlug: product.slug, recipient, sender, createdAt: new Date().toISOString() });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "建立禮物時發生問題，請再試一次。");
@@ -173,13 +181,40 @@ export default function Studio({ product }: { product: Product }) {
         <label>祝福語
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={600} rows={3} required />
         </label>
-        <div className="preset-row">
-          {presetMessages.map((m, i) => (
-            <button type="button" key={i} className={message === m ? "chip active" : "chip"} onClick={() => setMessage(m)}>
-              祝福範本 {i + 1}
-            </button>
+        <div className="preset-row" role="tablist" aria-label="祝福分類">
+          {blessingCategories.map((c) => (
+            <button type="button" key={c.id} className={blessingCat === c.id ? "chip active" : "chip"}
+              onClick={() => setBlessingCat(c.id)}>{c.name}</button>
           ))}
         </div>
+        <div className="blessing-list">
+          {blessingCategories.find((c) => c.id === blessingCat)?.messages.map((m) => (
+            <button type="button" key={m} className={message === m ? "blessing-pick active" : "blessing-pick"}
+              onClick={() => setMessage(m)}>{m}</button>
+          ))}
+        </div>
+        <fieldset className="mode-box">
+          <legend>音樂庫（收件人開啟後播放，匯出影片帶音樂軌）</legend>
+          <div className="preset-row">
+            <button type="button" className={design.music === "none" ? "chip active" : "chip"}
+              onClick={() => { musicPreview.stop(); setDesign({ ...design, music: "none" }); }}>
+              <VolumeX size={14} /> 靜音
+            </button>
+            {musicTracks.map((t) => (
+              <button type="button" key={t.id} className={design.music === t.id ? "chip active" : "chip"}
+                title={t.source}
+                onClick={() => { musicPreview.stop(); setDesign({ ...design, music: t.id }); }}>{t.name}</button>
+            ))}
+            <button type="button" className="btn ghost small" disabled={design.music === "none"}
+              onClick={musicPreview.toggle}>
+              <Music size={14} /> {musicPreview.playing ? "停止試聽" : "試聽"}
+            </button>
+          </div>
+          <small className="privacy-note">
+            {design.music === "none" ? "這份禮物不會播放音樂。"
+              : `${musicTracks.find((t) => t.id === design.music)?.source ?? ""}，可隨賀卡免費贈送與匯出。`}
+          </small>
+        </fieldset>
 
         <Editor design={design} setDesign={setDesign}
           selectedSticker={selectedSticker} setSelectedSticker={setSelectedSticker} />
@@ -244,6 +279,7 @@ export default function Studio({ product }: { product: Product }) {
               copy(`我準備了一份聖誕禮物給你，打開連結後輸入領取碼就能開啟：\n${created.link}`, "share")}>
               <Send size={15} /> {copied === "share" ? "已複製分享文案" : "複製分享文案"}
             </button>
+            <QrShare link={created.link} productName={product.name} />
             <p className="privacy-note">
               {created.mode === "cloud"
                 ? "加密雲端傳送：伺服器只存密文，長期保留直到你撤銷刪除。"

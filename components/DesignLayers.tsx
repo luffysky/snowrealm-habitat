@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
-import { fontStack, stickerSrc, type CardDesign } from "@/lib/design";
+import { stickerSrc, type CardDesign } from "@/lib/design";
+import CardText from "./CardText";
 import { createParticles, drawEffects } from "@/lib/effects-engine";
 import { mediaGet } from "@/lib/media-library";
 import type { RenderData } from "@/lib/render-card";
@@ -101,7 +102,7 @@ export default function DesignLayers({ design, data, fallbackImage, interactiveS
       ) : (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img className="design-bg" style={bgStyle}
-          src={bg.type !== "illustration" && bg.image ? bg.image : fallbackImage} alt="賀卡背景" />
+          src={bg.image ? bg.image : fallbackImage} alt="賀卡背景" />
       )}
       {!overlayOnly && <div className="design-shade" />}
       <EffectsCanvas design={design} />
@@ -124,20 +125,7 @@ export default function DesignLayers({ design, data, fallbackImage, interactiveS
           }} />
       ))}
       {data.photo && /* eslint-disable-next-line @next/next/no-img-element */ <img className="card-photo" src={data.photo} alt="專屬照片" />}
-      {!overlayOnly && <div className="design-text" style={{
-        left: `${design.text.x}%`, top: `${design.text.y}%`,
-        transform: "translate(-50%,-50%)",
-        textAlign: design.text.align,
-        fontFamily: fontStack(design.text.font),
-        color: design.text.color,
-        fontSize: `${design.text.size}%`,
-        textShadow: design.text.shadow ? "0 2px 14px rgba(0,0,0,.6)" : "none",
-        WebkitTextStroke: design.text.stroke ? "1px rgba(23,48,40,.85)" : undefined,
-      }}>
-        <span className="design-text-name">給 {data.recipient}</span>
-        <p>{data.message}</p>
-        <small>— {data.sender}</small>
-      </div>}
+      {!overlayOnly && <CardText design={design} recipient={data.recipient} message={data.message} sender={data.sender} />}
     </div>
   );
 }

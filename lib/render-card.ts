@@ -21,8 +21,7 @@ export interface PreparedAssets {
 }
 
 export async function prepareAssets(product: Product, data: RenderData, design: CardDesign): Promise<PreparedAssets> {
-  const bgSrc = design.background.type !== "illustration" && design.background.image
-    ? design.background.image : product.image;
+  const bgSrc = design.background.image ? design.background.image : product.image;
   const bg = await loadImage(bgSrc);
   const stickers = new Map<string, HTMLImageElement>();
   for (const s of design.stickers) {
@@ -106,32 +105,60 @@ export function drawFrame(
     ctx.restore();
   }
 
-  // 文字（逐句浮現）
+  // 特效文字（樣式＋動畫，套用自訂收件人/祝福/寄件人；t 決定性計算，匯出一致）
   const ts = design.text;
   const tx = (ts.x / 100) * w, ty = (ts.y / 100) * h;
   ctx.save();
-  ctx.textAlign = ts.align;
-  const alignX = ts.align === "left" ? tx - w * 0.38 : ts.align === "right" ? tx + w * 0.38 : tx;
-  if (ts.shadow) { ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3; }
+  ctx.textAlign = "left";
   const nameSize = (w * 0.058 * ts.size) / 100;
-  ctx.font = `700 ${nameSize}px ${fontStack(ts.font)}`;
-  ctx.globalAlpha = reveal;
-  if (ts.stroke) { ctx.lineWidth = nameSize / 9; ctx.strokeStyle = "rgba(23,48,40,0.9)"; ctx.strokeText(`給 ${data.recipient}`, alignX, ty - h * 0.09); }
-  ctx.fillStyle = ts.color;
-  ctx.fillText(`給 ${data.recipient}`, alignX, ty - h * 0.09);
   const msgSize = (w * 0.04 * ts.size) / 100;
   ctx.font = `${msgSize}px ${fontStack(ts.font)}`;
-  const lines = wrapText(ctx, data.message, w * 0.8);
-  lines.slice(0, 4).forEach((line, i) => {
-    const lineReveal = opts.intro ? Math.min(1, Math.max(0, (t - introDur - i * 0.45) / 0.5)) : 1;
-    ctx.globalAlpha = reveal * lineReveal;
-    if (ts.stroke) { ctx.lineWidth = msgSize / 9; ctx.strokeText(line, alignX, ty - h * 0.03 + i * msgSize * 1.5); }
-    ctx.fillText(line, alignX, ty - h * 0.03 + i * msgSize * 1.5);
-  });
-  ctx.globalAlpha = reveal;
-  ctx.font = `${msgSize * 0.85}px ${fontStack(ts.font)}`;
-  ctx.fillStyle = "#e8cf9e";
-  ctx.fillText(`— ${data.sender} · SnowRealm`, alignX, ty + h * 0.075);
+  const msgLines = wrapText(ctx, data.message, w * 0.8).slice(0, 4);
+  const rows: { text: string; size: number; y: number; bold?: boolean; small?: boolean }[] = [
+    { text: `給 ${data.recipient}`, size: nameSize, y: ty - h * 0.09, bold: true },
+    ...msgLines.map((line, i) => ({ text: line, size: msgSize, y: ty - h * 0.03 + i * msgSize * 1.5 })),
+    { text: `— ${data.sender} · SnowRealm`, size: msgSize * 0.85, y: ty + h * 0.075, small: true },
+  ];
+  const totalChars = rows.reduce((n, r) => n + r.text.length, 0);
+  const anim = ts.anim ?? "none";
+  const speed = ts.animSpeed ?? 50;
+  const animT = Math.max(0, t - introDur);
+  const cps = 4 + (speed / 100) * 26;
+  const typed = anim === "typewriter" ? Math.floor(animT * cps) : totalChars;
+  let charIdx = 0;
+  for (const row of rows) {
+    ctx.font = `${row.bold ? "700 " : ""}${row.size}px ${fontStack(ts.style === "ink" ? "hand" : ts.font)}`;
+    const widths = [...row.text].map((ch) => ctx.measureText(ch).width);
+    const rowW = widths.reduce((a, b) => a + b, 0);
+    let cx = ts.align === "left" ? tx - w * 0.38 : ts.align === "right" ? tx + w * 0.38 - rowW : tx - rowW / 2;
+    [...row.text].forEach((ch, i) => {
+      const gi = charIdx + i;
+      let alpha = reveal, dy = 0;
+      if (anim === "typewriter") alpha = gi < typed ? reveal : 0;
+      else if (anim === "fade-chars") alpha = reveal * Math.min(1, Math.max(0, animT * (2 + speed / 25) - gi * 0.12));
+      else if (anim === "wave") dy = Math.sin(animT * 4 + gi * 0.55) * row.size * 0.16;
+      else if (anim === "twinkle") alpha = reveal * (0.35 + 0.65 * Math.abs(Math.sin(animT * 3 + gi * 0.7)));
+      if (alpha > 0) {
+        ctx.globalAlpha = alpha;
+        applyTextStyle(ctx, ts.style ?? "classic", ch, cx, row.y + dy, row.size, ts.color, row.small);
+        if (ts.stroke && (ts.style ?? "classic") === "classic") {
+          ctx.lineWidth = row.size / 9; ctx.strokeStyle = "rgba(23,48,40,0.9)";
+          ctx.strokeText(ch, cx, row.y + dy);
+        }
+        ctx.fillText(ch, cx, row.y + dy);
+      }
+      cx += widths[i];
+    });
+    // 打字機游標
+    if (anim === "typewriter" && typed < totalChars && typed >= charIdx && typed <= charIdx + row.text.length) {
+      if (Math.floor(animT * 1.6) % 2 === 0) {
+        ctx.globalAlpha = reveal;
+        ctx.fillStyle = ts.color;
+        ctx.fillRect(cx + 3, row.y - row.size * 0.85, Math.max(2, row.size * 0.07), row.size);
+      }
+    }
+    charIdx += row.text.length;
+  }
   ctx.restore();
 
   // 信封 intro：緞帶＋封蓋
@@ -163,4 +190,37 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   }
   if (line) lines.push(line);
   return lines;
+}
+
+function applyTextStyle(ctx: CanvasRenderingContext2D, style: string, ch: string, x: number, y: number, size: number, color: string, small?: boolean) {
+  ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  switch (style) {
+    case "gold-foil": {
+      const g = ctx.createLinearGradient(x, y - size, x, y);
+      g.addColorStop(0, "#8a6420"); g.addColorStop(0.4, "#e8cf9e");
+      g.addColorStop(0.55, "#fff3cf"); g.addColorStop(1, "#c9a35c");
+      ctx.fillStyle = g; break;
+    }
+    case "rainbow": {
+      const g = ctx.createLinearGradient(x, y, x + size * 6, y);
+      ["#ef476f", "#f4a261", "#ffd166", "#8ecae6", "#b8f1cc"].forEach((c, i, a) => g.addColorStop(i / (a.length - 1), c));
+      ctx.fillStyle = g; break;
+    }
+    case "neon":
+      ctx.fillStyle = "#ffe9f4"; ctx.shadowColor = "#ff5fa2"; ctx.shadowBlur = size * 0.55; break;
+    case "ice":
+      ctx.fillStyle = "#eaf7ff"; ctx.shadowColor = "rgba(140,210,255,0.95)"; ctx.shadowBlur = size * 0.3; break;
+    case "frosting":
+      ctx.fillStyle = "#fff7fa"; ctx.lineWidth = size / 7; ctx.strokeStyle = "#c94f63";
+      ctx.strokeText(ch, x, y); ctx.shadowColor = "rgba(201,79,99,0.5)"; ctx.shadowOffsetY = 3; break;
+    case "retro":
+      ctx.fillStyle = "#f7e3b0"; ctx.shadowColor = "#8e2438"; ctx.shadowOffsetX = size * 0.07; ctx.shadowOffsetY = size * 0.07; break;
+    case "ink":
+      ctx.fillStyle = "#2b2118"; ctx.shadowColor = "rgba(255,244,214,0.8)"; ctx.shadowBlur = size * 0.35; break;
+    case "emboss":
+      ctx.fillStyle = "#fdf8ec"; ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowOffsetY = size * 0.09; ctx.shadowBlur = size * 0.18; break;
+    default:
+      ctx.fillStyle = small ? "#e8cf9e" : color;
+      ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
+  }
 }

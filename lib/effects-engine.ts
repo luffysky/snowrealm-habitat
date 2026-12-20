@@ -11,6 +11,9 @@ const COLORS: Record<string, string[]> = {
   sakura: ["#f7c8d3", "#f3aebe", "#fde2e8"],
   hearts: ["#e06c7a", "#c94f63", "#f2a0ab"],
   fireworks: ["#ffd166", "#ef476f", "#8ecae6", "#b8f1cc", "#f4a261"],
+  leaves: ["#c96f2e", "#a3542f", "#d9a441", "#8e2438"],
+  "fairy-lights": ["#ffd166", "#ef476f", "#7fb3d5", "#b8f1cc", "#f4a261", "#e8b4b8"],
+  notes: ["#e8cf9e", "#fdf8ec", "#f2a0ab"],
 };
 const seeded = (seed: number) => {
   let s = seed;
@@ -154,6 +157,96 @@ function drawParticle(ctx: CanvasRenderingContext2D, p: Particle, t: number, w: 
       ctx.globalAlpha = Math.max(0, 1 - local);
       ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 8;
       ctx.beginPath(); ctx.arc(x, y, p.r * unit * 0.42, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case "meteor": {
+      const cycle = 3.2;
+      const local = wrap(t / cycle * p.speed + p.phase / (Math.PI * 2));
+      const sx = (0.15 + p.x * 0.85) * w, sy = p.y * h * 0.35;
+      const x = sx - local * w * 0.55, y = sy + local * h * 0.4;
+      const len = Math.min(w, h) * 0.16 * p.r;
+      const grad = ctx.createLinearGradient(x, y, x + len * 0.8, y - len * 0.6);
+      grad.addColorStop(0, "rgba(255,248,225,0.95)"); grad.addColorStop(1, "transparent");
+      ctx.globalAlpha = Math.sin(local * Math.PI);
+      ctx.strokeStyle = grad; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len * 0.8, y - len * 0.6); ctx.stroke();
+      ctx.fillStyle = "#fff8e1"; ctx.shadowColor = "#ffe9a8"; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(x, y, p.r * unit * 0.4, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case "big-snow": case "crystal": {
+      const x = wrap(p.x + Math.sin(t * 0.5 + p.phase) * 0.03) * w;
+      const y = wrap(p.y + t * 0.028 * p.speed) * h;
+      const s = p.r * unit * (p.effect === "crystal" ? 1.5 : 1.15);
+      ctx.translate(x, y); ctx.rotate(p.rot + t * p.speed * (p.effect === "crystal" ? 0.9 : 0.35));
+      ctx.strokeStyle = p.effect === "crystal" ? "rgba(205,235,255,0.95)" : "rgba(255,252,245,0.9)";
+      ctx.lineWidth = Math.max(1.2, s * 0.14); ctx.lineCap = "round";
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -s); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 0.62); ctx.lineTo(-s * 0.3, -s * 0.88);
+        ctx.moveTo(0, -s * 0.62); ctx.lineTo(s * 0.3, -s * 0.88);
+        ctx.stroke();
+      }
+      break;
+    }
+    case "stardust": {
+      const cx = w / 2, cy = h * 0.42;
+      const ang = p.phase + t * 0.35 * p.speed;
+      const rad = (0.08 + p.x * 0.42) * Math.min(w, h);
+      const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad * 0.72;
+      const tw = 0.3 + 0.7 * Math.abs(Math.sin(t * 2 + p.phase));
+      ctx.globalAlpha = tw; ctx.fillStyle = "#ffe9a8";
+      ctx.shadowColor = "#e8cf9e"; ctx.shadowBlur = 10 * tw;
+      ctx.beginPath(); ctx.arc(x, y, p.r * unit * 0.42, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case "fairy-lights": {
+      const x = p.x * w, y = (0.06 + p.y * 0.5) * h + Math.sin(p.x * Math.PI * 4) * h * 0.015;
+      const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * (1.6 + p.speed) + p.phase));
+      ctx.globalAlpha = tw; ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color; ctx.shadowBlur = 16 * tw;
+      ctx.beginPath(); ctx.arc(x, y, p.r * unit * 0.62, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.5; ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(60,50,30,0.55)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, y - p.r * unit * 0.62); ctx.lineTo(x, y - p.r * unit * 1.5); ctx.stroke();
+      break;
+    }
+    case "leaves": {
+      const x = wrap(p.x + Math.sin(t * 0.9 + p.phase) * 0.05 + t * 0.012 * p.speed) * w;
+      const y = wrap(p.y + t * 0.05 * p.speed) * h;
+      const s = p.r * unit;
+      ctx.translate(x, y); ctx.rotate(p.rot + t * p.speed * 1.4);
+      ctx.fillStyle = p.color; ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.moveTo(0, -s); ctx.quadraticCurveTo(s * 0.9, -s * 0.2, 0, s);
+      ctx.quadraticCurveTo(-s * 0.9, -s * 0.2, 0, -s); ctx.fill();
+      ctx.strokeStyle = "rgba(90,50,20,0.6)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(0, s * 1.15); ctx.stroke();
+      break;
+    }
+    case "rain": {
+      const x = wrap(p.x + t * 0.02 * p.speed) * w;
+      const y = wrap(p.y + t * 0.32 * p.speed) * h;
+      const len = p.r * unit * 2.6;
+      ctx.strokeStyle = "rgba(190,220,245,0.65)"; ctx.lineWidth = 1.3; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - len * 0.18, y + len); ctx.stroke();
+      break;
+    }
+    case "notes": {
+      const x = (p.x + Math.sin(t * 0.8 + p.phase) * 0.03) * w;
+      const y = wrap(p.y - t * 0.035 * p.speed) * h;
+      const s = p.r * unit;
+      ctx.translate(x, y); ctx.rotate(Math.sin(t + p.phase) * 0.25);
+      ctx.fillStyle = p.color; ctx.globalAlpha = 0.92;
+      ctx.shadowColor = "rgba(232,207,158,0.8)"; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 0.62, s * 0.45, -0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(s * 0.48, -s * 1.7, s * 0.16, s * 1.7);
+      ctx.beginPath();
+      ctx.moveTo(s * 0.48, -s * 1.7);
+      ctx.quadraticCurveTo(s * 1.25, -s * 1.45, s * 1.05, -s * 0.75);
+      ctx.quadraticCurveTo(s * 0.85, -s * 1.15, s * 0.48, -s * 1.15);
+      ctx.closePath(); ctx.fill();
       break;
     }
     default: break;

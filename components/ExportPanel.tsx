@@ -6,6 +6,7 @@ import type { Product } from "@/lib/products";
 import type { CardDesign } from "@/lib/design";
 import { prepareAssets, drawFrame, type RenderData } from "@/lib/render-card";
 import { mediaGet } from "@/lib/media-library";
+import { musicStreamTrack } from "@/lib/music";
 
 // 動態匯出：GIF（540×720/12fps）與影片（720×960/30fps，MP4 優先、WebM 備援）。
 // 全部在瀏覽器端產生，不上傳私人內容。含信封開啟→揭曉→特效的完整段落。
@@ -109,6 +110,8 @@ export default function ExportPanel({ product, data, design }: {
       const assets = await prepareAssets(product, data, design);
       const videoEl = await setupVideoEl();
       const stream = canvas.captureStream(30);
+      const music = design.music && design.music !== "none" ? musicStreamTrack(design.music, DURATION) : null;
+      if (music) stream.addTrack(music.track);
       const mime = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"]
         .find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m));
       if (!mime) {
@@ -137,6 +140,7 @@ export default function ExportPanel({ product, data, design }: {
       });
       recorder.stop();
       await done;
+      music?.close();
       videoEl?.pause();
       const ext = mime.includes("mp4") ? "mp4" : "webm";
       const blob = new Blob(chunks, { type: mime });

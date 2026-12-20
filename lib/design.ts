@@ -1,7 +1,9 @@
 // 客製設計資料：背景 / 特效 / 貼紙 / 文字。同一份參數驅動預覽、收件人畫面、PNG、GIF、影片匯出。
 export type EffectId =
   | "snow" | "blizzard" | "stars" | "gold-dust" | "confetti" | "hearts"
-  | "bubbles" | "fireflies" | "sakura" | "aurora" | "bokeh" | "fireworks";
+  | "bubbles" | "fireflies" | "sakura" | "aurora" | "bokeh" | "fireworks"
+  | "meteor" | "big-snow" | "stardust" | "fairy-lights" | "leaves" | "rain"
+  | "notes" | "crystal";
 
 export interface EffectSetting { id: EffectId; density: number; speed: number; size: number }
 export interface StickerItem {
@@ -20,11 +22,16 @@ export interface CardDesign {
   };
   effects: EffectSetting[];
   stickers: StickerItem[];
+  music?: string; // 音樂庫 track id，"none"=靜音
   text: {
     font: "serif" | "sans" | "hand";
     color: string; stroke: boolean; shadow: boolean;
     size: number; align: "left" | "center" | "right";
     x: number; y: number; // 百分比，文字區塊中心
+    style?: string; // 特效文字樣式 id（textStyleCatalog）
+    anim?: string; // 文字動畫 id（textAnimCatalog）
+    animSpeed?: number; // 動畫速度 10-100
+    replayAt?: number; // 預覽重播時間戳
   };
 }
 
@@ -35,6 +42,44 @@ export const effectCatalog: { id: EffectId; name: string }[] = [
   { id: "bubbles", name: "泡泡" }, { id: "fireflies", name: "螢火蟲" },
   { id: "sakura", name: "櫻花瓣" }, { id: "aurora", name: "極光" },
   { id: "bokeh", name: "散景燈光" }, { id: "fireworks", name: "煙火" },
+  { id: "meteor", name: "流星" }, { id: "big-snow", name: "大片雪花" },
+  { id: "stardust", name: "星塵漩渦" }, { id: "fairy-lights", name: "彩燈閃爍" },
+  { id: "leaves", name: "落葉" }, { id: "rain", name: "雨絲" },
+  { id: "notes", name: "音符飄浮" }, { id: "crystal", name: "雪花結晶" },
+];
+
+export const textStyleCatalog: { id: string; name: string }[] = [
+  { id: "classic", name: "經典" }, { id: "gold-foil", name: "金箔漸層" },
+  { id: "neon", name: "霓虹發光" }, { id: "ice", name: "冰晶" },
+  { id: "frosting", name: "糖霜描邊" }, { id: "retro", name: "復古海報" },
+  { id: "ink", name: "手寫墨跡" }, { id: "rainbow", name: "彩虹漸層" },
+  { id: "emboss", name: "陰影立體" },
+];
+
+export const textAnimCatalog: { id: string; name: string }[] = [
+  { id: "none", name: "無動畫" }, { id: "typewriter", name: "打字機" },
+  { id: "fade-chars", name: "逐字浮現" }, { id: "wave", name: "波浪" },
+  { id: "twinkle", name: "閃爍" },
+];
+
+/** 官方背景素材庫（商品插畫＋場景圖） */
+export const officialBackgrounds: { name: string; src: string }[] = [
+  { name: "聖誕小屋", src: "/assets/hero.webp" },
+  { name: "糯米貓", src: "/assets/card-nuomi-cat.webp" },
+  { name: "壽司派對", src: "/assets/card-sushi.webp" },
+  { name: "雪夜情書", src: "/assets/card-snow-night.webp" },
+  { name: "馴鹿雪橇", src: "/assets/card-reindeer-sleigh.webp" },
+  { name: "雪人村莊", src: "/assets/card-snowman-village.webp" },
+  { name: "薑餅屋", src: "/assets/card-gingerbread-house.webp" },
+  { name: "聖誕工坊", src: "/assets/card-santa-workshop.webp" },
+  { name: "企鵝冰湖", src: "/assets/card-penguin-lake.webp" },
+  { name: "貓頭鷹冬夜", src: "/assets/card-owl-night.webp" },
+  { name: "狐狸雪原", src: "/assets/card-fox-snowfield.webp" },
+  { name: "胡桃鉗劇場", src: "/assets/card-nutcracker.webp" },
+  { name: "冬日市集", src: "/assets/card-winter-market.webp" },
+  { name: "極光小屋", src: "/assets/card-aurora-cabin.webp" },
+  { name: "小屋世界", src: "/assets/cabin-world.webp" },
+  { name: "冬日房間", src: "/assets/habitat-room.webp" },
 ];
 
 export const stickerCatalog: { type: string; name: string }[] = [
@@ -46,14 +91,23 @@ export const stickerCatalog: { type: string; name: string }[] = [
   { type: "sushi", name: "壽司" }, { type: "candle", name: "蠟燭" },
   { type: "candy-cane", name: "拐杖糖" }, { type: "snowflake", name: "雪花" },
   { type: "heart", name: "愛心" }, { type: "moon", name: "月亮" },
+  { type: "sleigh", name: "雪橇" }, { type: "gingerbread-man", name: "薑餅人" },
+  { type: "hot-cocoa", name: "熱可可" }, { type: "knit-hat", name: "毛線帽" },
+  { type: "mittens", name: "手套" }, { type: "scarf", name: "圍巾" },
+  { type: "antlers", name: "麋鹿角" }, { type: "pudding", name: "聖誕布丁" },
+  { type: "bell-garland", name: "鈴鐺串" }, { type: "pinecone", name: "松果" },
+  { type: "holly", name: "冬青" }, { type: "gift-sack", name: "禮物袋" },
+  { type: "snow-globe", name: "雪球" }, { type: "string-lights", name: "燈串" },
+  { type: "star-wand", name: "星星棒" }, { type: "candy-wreath", name: "拐杖糖圈" },
 ];
 export const stickerSrc = (type: string) => `/assets/stickers/${type}.png`;
 
-export const defaultDesign = (): CardDesign => ({
+export const defaultDesign = (effectId?: string): CardDesign => ({
   background: { type: "illustration", image: null, fit: "cover", scale: 1, x: 0, y: 0, blur: 0, brightness: 1, radius: 22 },
-  effects: [{ id: "snow", density: 50, speed: 50, size: 50 }],
+  effects: [{ id: (effectCatalog.some((e) => e.id === effectId) ? effectId : "snow") as EffectId, density: 50, speed: 50, size: 50 }],
   stickers: [],
-  text: { font: "serif", color: "#fdf8ec", stroke: false, shadow: true, size: 100, align: "center", x: 50, y: 82 },
+  music: "music-box",
+  text: { font: "serif", color: "#fdf8ec", stroke: false, shadow: true, size: 100, align: "center", x: 50, y: 82, style: "classic", anim: "none", animSpeed: 50 },
 });
 
 export const fontStack = (font: CardDesign["text"]["font"]) =>

@@ -38,7 +38,7 @@ export default function Experience({
   selectedSticker?: string | null;
   onSelectSticker?: (uid: string | null) => void;
 }) {
-  const d = design ?? defaultDesign();
+  const d = design ?? defaultDesign(product.motion?.effect);
   if (product.kind === "static") return <StaticCard product={product} data={data} giftId={giftId} design={d}
     interactiveStickers={interactiveStickers} onStickerMove={onStickerMove} selectedSticker={selectedSticker} onSelectSticker={onSelectSticker} />;
   if (product.kind === "dynamic") return <DynamicCard product={product} data={data} giftId={giftId} autoOpen={autoOpen} design={d}
@@ -134,7 +134,7 @@ function StaticCard({ product, data, giftId, design, ...dp }: { product: Product
 
 function DynamicCard({ product, data, giftId, autoOpen, design, ...dp }: { product: Product; data: ExperienceData; giftId?: string; autoOpen?: boolean } & DesignProps) {
   const [opened, setOpened] = useState(false);
-  const { playing, toggle } = useMusicBox();
+  const { playing, toggle } = useMusicBox(design.music);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const open = () => {
@@ -157,9 +157,9 @@ function DynamicCard({ product, data, giftId, autoOpen, design, ...dp }: { produ
       {!opened ? (
         <button className="envelope" onClick={open} aria-label="開啟信封">
           <span className="envelope-flap" />
-          <span className="ribbon-v" /><span className="ribbon-h" />
+          <span className="ribbon-v" style={{ background: product.motion?.ribbon }} /><span className="ribbon-h" style={{ background: product.motion?.ribbon }} />
           <span className="envelope-seal"><Mail size={22} /></span>
-          <span className="envelope-text">給 {data.recipient}<small>點按拆開緞帶，開啟這封雪夜情書</small></span>
+          <span className="envelope-text">給 {data.recipient}<small>{product.motion?.openText ?? "點按拆開緞帶，開啟這封雪夜情書"}</small></span>
         </button>
       ) : (
         <div className="dynamic-card-inner">
@@ -190,7 +190,7 @@ function CabinWorld({ product, data, giftId, design }: { product: Product; data:
   const [note, setNote] = useState("歡迎來到聖誕夜的小屋。點亮聖誕樹，打開禮物盒，讀一封信。");
   const [showLetter, setShowLetter] = useState(false);
   const [snowing, setSnowing] = useState(true);
-  const { playing, toggle } = useMusicBox();
+  const { playing, toggle } = useMusicBox(design.music);
   const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
