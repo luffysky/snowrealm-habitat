@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Mail, KeyRound, LogOut, Download, Trash2, Check } from "lucide-react";
 import { authClient, useSession, signOut } from "@/lib/auth-client";
+import { LegalModal } from "./LegalModal";
+import type { LegalDocKey } from "./Legal";
 
 type Status = { configured: boolean; magicLink: boolean; passkey: boolean; google: boolean; testMode: boolean; user: { email: string; name?: string } | null };
 function useStatus() {
@@ -17,6 +19,7 @@ export function LoginClient() {
   const [agree, setAgree] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<LegalDocKey | null>(null);
 
   async function magic(e: React.FormEvent) {
     e.preventDefault();
@@ -41,29 +44,40 @@ export function LoginClient() {
   }
 
   return (
-    <div className="page narrow">
-      <span className="eyebrow">Member</span>
-      <h1>會員登入</h1>
-      <p className="lede">不註冊也能做卡送卡。登入後可跨裝置收藏與同步；禮物仍以領取碼加密，帳號被盜也解不開你的禮物。</p>
-      {status && !status.configured && (
-        <p className="notice" role="status">會員系統尚未啟用（資料庫尚未配置），目前無法登入；訪客功能完全不受影響。</p>
-      )}
-      {status?.testMode && <p className="notice">測試模式：魔法連結不會真的寄信。</p>}
-      <form className="studio-form" onSubmit={magic}>
-        <label><Mail size={16} /> Email
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" disabled={!status?.magicLink} />
-        </label>
-        <label className="check-row">
-          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-          <span>我已閱讀並同意<Link href="/privacy">隱私政策</Link>與<Link href="/terms">服務條款</Link>（未滿 13 歲需家長同意）</span>
-        </label>
-        <button className="btn gold" type="submit" disabled={busy || !status?.magicLink}>{busy ? "寄送中…" : "寄登入連結到信箱"}</button>
-      </form>
-      <div className="product-actions">
-        <button className="btn" onClick={passkey} disabled={!status?.passkey}><KeyRound size={16} /> Passkey 登入</button>
-        <button className="btn ghost" onClick={google} disabled={!status?.google}>Google 登入{status && !status.google ? "（尚未啟用）" : ""}</button>
+    <div className="page narrow login-page">
+      <div className="login-head">
+        <span className="eyebrow">SnowRealm Habitat</span>
+        <h1>會員登入</h1>
+        <p className="lede">不註冊也能做卡送卡。登入後可跨裝置收藏與同步；禮物仍以領取碼加密，帳號被盜也解不開你的禮物。</p>
       </div>
-      {msg && <p className="success" role="status">{msg}</p>}
+      <section className="login-card">
+        {status && !status.configured && (
+          <p className="notice" role="status">會員系統尚未啟用（資料庫尚未配置），目前無法登入；訪客功能完全不受影響。</p>
+        )}
+        {status?.testMode && <p className="notice">測試模式：魔法連結不會真的寄信。</p>}
+        <form className="login-form" onSubmit={magic}>
+          <label className="login-field">
+            <span><Mail size={16} /> Email</span>
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" disabled={!status?.magicLink} autoComplete="email" />
+          </label>
+          <label className="login-agree">
+            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+            <span>我已閱讀並同意<button type="button" className="legal-inline-link" onClick={(e) => { e.preventDefault(); setLegalDoc("privacy"); }}>隱私政策</button>與<button type="button" className="legal-inline-link" onClick={(e) => { e.preventDefault(); setLegalDoc("terms"); }}>服務條款</button>（未滿 13 歲需家長同意）</span>
+          </label>
+          <button className="btn gold login-submit" type="submit" disabled={busy || !status?.magicLink}>{busy ? "寄送中…" : "寄登入連結到信箱"}</button>
+        </form>
+        <div className="login-divider"><span>或用其他方式登入</span></div>
+        <div className="login-alt">
+          <button className="btn ghost" onClick={passkey} disabled={!status?.passkey}><KeyRound size={16} /> Passkey 登入</button>
+          <button className="btn ghost" onClick={google} disabled={!status?.google}>Google 登入{status && !status.google ? "（尚未啟用）" : ""}</button>
+        </div>
+        {msg && <p className="success" role="status">{msg}</p>}
+        <p className="legal-extra-links">
+          <button type="button" className="legal-inline-link" onClick={() => setLegalDoc("cookies")}>Cookie 說明</button>
+          <button type="button" className="legal-inline-link" onClick={() => setLegalDoc("copyright")}>版權與檢舉</button>
+        </p>
+      </section>
+      <LegalModal doc={legalDoc} onSelect={setLegalDoc} onClose={() => setLegalDoc(null)} />
     </div>
   );
 }

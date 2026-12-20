@@ -165,10 +165,10 @@ export default function Studio({ product }: { product: Product }) {
       <form className="studio-form" onSubmit={(e) => { e.preventDefault(); createGift(); }}>
         <h2>客製你的禮物</h2>
         <label>收件人名字
-          <input value={recipient} onChange={(e) => setRecipient(e.target.value)} maxLength={40} placeholder="例如：小妍" required />
+          <input value={recipient} onChange={(e) => setRecipient(e.target.value)} maxLength={40} placeholder="收件人的名字" required />
         </label>
         <label>寄件人名字
-          <input value={sender} onChange={(e) => setSender(e.target.value)} maxLength={40} placeholder="例如：帥哥" required />
+          <input value={sender} onChange={(e) => setSender(e.target.value)} maxLength={40} placeholder="你的名字" required />
         </label>
         <label>祝福語
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={600} rows={3} required />

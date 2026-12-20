@@ -17,9 +17,8 @@ export function LegalShell({ title, children }: { title: string; children: React
   );
 }
 
-export function Privacy() {
-  return (
-    <LegalShell title="隱私政策">
+export function PrivacyBody() {
+  return (<>
       <p>本政策依台灣個人資料保護法第 8 條告知義務，逐項說明如下。訪客不註冊也能做卡送卡；只有使用會員功能時才蒐集下列資料。</p>
       <h2>一、蒐集者</h2>
       <p>SnowRealm 造界所（SnowRealm Habitat 萬物寄居所營運者）。聯絡方式見版權與檢舉頁的客服信箱。</p>
@@ -37,13 +36,12 @@ export function Privacy() {
       <p>登入連結短效一次性、session 以 httpOnly cookie 保存、登入請求速率限制、稽核紀錄不含祝福或媒體明文。發生資料外洩時，我們會依個資法規定查明並通知受影響使用者。</p>
       <h2>政策變更</h2>
       <p>政策改版時會更新版本號並於網站公告；重大變更會在你下次登入時請你重新確認同意。</p>
-    </LegalShell>
+    </>
   );
 }
 
-export function Terms() {
-  return (
-    <LegalShell title="服務條款">
+export function TermsBody() {
+  return (<>
       <h2>服務內容</h2>
       <p>SnowRealm Habitat 提供電子賀卡、互動禮物世界與私人收藏空間。訪客可免費使用基礎功能；註冊會員可使用跨裝置同步等功能。</p>
       <h2>年齡限制</h2>
@@ -56,13 +54,12 @@ export function Terms() {
       <p>你可隨時在會員中心匯出資料並刪除帳號。刪除後帳號、同步資料與雲端密文將一併刪除且無法復原；已送出且由收件人收藏的禮物，依收件人收藏為準。</p>
       <h2>服務變更與中斷</h2>
       <p>我們得調整或停止部分功能，重大變更會事先公告。本服務以現況提供，不保證永不中斷。</p>
-    </LegalShell>
+    </>
   );
 }
 
-export function Cookies() {
-  return (
-    <LegalShell title="Cookie 說明">
+export function CookiesBody() {
+  return (<>
       <h2>我們使用的 Cookie</h2>
       <ul>
         <li><strong>登入 session cookie</strong>（必要）：維持會員登入狀態，httpOnly，登出或過期即失效。</li>
@@ -73,13 +70,12 @@ export function Cookies() {
       <p>本站不放第三方廣告追蹤 cookie，不使用跨站追蹤。若未來導入流量分析，將採隱私友善方式，並在取得你的同意後才載入分析工具；你拒絕不影響任何功能使用。</p>
       <h2>管理方式</h2>
       <p>你可透過瀏覽器設定封鎖或刪除 cookie；封鎖必要 cookie 將無法維持登入狀態。</p>
-    </LegalShell>
+    </>
   );
 }
 
-export function CopyrightPage() {
-  return (
-    <LegalShell title="版權與檢舉">
+export function CopyrightPageBody() {
+  return (<>
       <h2>我們的素材</h2>
       <p>本站插畫、貼紙、音樂與介面設計為 SnowRealm 造界所原創或經授權使用。購買或免費領取的賀卡與禮物世界，授權你個人贈送與收藏使用；不得將素材抽出用於販售商品、轉售或宣稱自有。</p>
       <h2>你上傳的內容</h2>
@@ -88,6 +84,19 @@ export function CopyrightPage() {
       <p>若你認為本站內容侵害你的權利，請寄信至客服信箱 service@snowrealm.pet，附上權利證明與涉案連結。我們查證後將下架或刪除相關內容（含雲端密文刪除），並通知上傳者；上傳者得提出說明申復。重複侵權者將終止帳號。</p>
       <h2>商標</h2>
       <p>SnowRealm、造界所、SnowRealm Habitat、SnowRealm Cards 為本品牌識別，未經同意不得冒用。</p>
-    </LegalShell>
+    </>
   );
 }
+
+export type LegalDocKey = "privacy" | "terms" | "cookies" | "copyright";
+export const LEGAL_DOCS: Record<LegalDocKey, { title: string; Body: () => React.ReactNode }> = {
+  privacy: { title: "隱私政策", Body: PrivacyBody },
+  terms: { title: "服務條款", Body: TermsBody },
+  cookies: { title: "Cookie 說明", Body: CookiesBody },
+  copyright: { title: "版權與檢舉", Body: CopyrightPageBody },
+};
+
+export function Privacy() { return <LegalShell title="隱私政策"><PrivacyBody /></LegalShell>; }
+export function Terms() { return <LegalShell title="服務條款"><TermsBody /></LegalShell>; }
+export function Cookies() { return <LegalShell title="Cookie 說明"><CookiesBody /></LegalShell>; }
+export function CopyrightPage() { return <LegalShell title="版權與檢舉"><CopyrightPageBody /></LegalShell>; }

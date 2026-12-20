@@ -1,12 +1,40 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Globe, Home, Gift, Sparkles, TreePine, User } from "lucide-react";
+import { Globe, Home, Gift, Menu, Sparkles, TreePine, User, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useLang, langLabels, Lang } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
 
 export function Nav() {
   const { t, lang, setLang } = useLang();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open ]);
+  const links = [
+    { href: "/shop", label: t("shop") },
+    { href: "/cards", label: t("cards") },
+    { href: "/collections/christmas", label: t("christmas") },
+    { href: "/habitat", label: t("habitat") },
+    { href: "/collection", label: t("collection") },
+  ];
+  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const langSelect = (
+    <label className="lang-select">
+      <Globe size={16} />
+      <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} aria-label="Language">
+        {(Object.keys(langLabels) as Lang[]).map((l) => (
+          <option key={l} value={l}>{langLabels[l]}</option>
+        ))}
+      </select>
+    </label>
+  );
   return (
     <header className="nav">
       <Link href="/" className="brand">
@@ -14,21 +42,27 @@ export function Nav() {
         <span>SnowRealm<small>造界所 · HABITAT</small></span>
       </Link>
       <nav className="nav-links">
-        <Link href="/shop">{t("shop")}</Link>
-        <Link href="/cards">{t("cards")}</Link>
-        <Link href="/collections/christmas">{t("christmas")}</Link>
-        <Link href="/habitat">{t("habitat")}</Link>
-        <Link href="/collection">{t("collection")}</Link>
-        <Link href="/account" aria-label={t("account")}><User size={18} /></Link>
-        <label className="lang-select">
-          <Globe size={16} />
-          <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} aria-label="Language">
-            {(Object.keys(langLabels) as Lang[]).map((l) => (
-              <option key={l} value={l}>{langLabels[l]}</option>
-            ))}
-          </select>
-        </label>
+        {links.map((l) => (
+          <Link key={l.href} href={l.href} className={isActive(l.href) ? "active" : ""} aria-current={isActive(l.href) ? "page" : undefined}>{l.label}</Link>
+        ))}
+        <Link href="/account" aria-label={t("account")} className={isActive("/account") || isActive("/login") ? "active" : ""}><User size={18} /></Link>
+        {langSelect}
       </nav>
+      <div className="nav-mobile-actions">
+        <Link href="/login" aria-label={t("login")} className="nav-icon-btn"><User size={20} /></Link>
+        <button type="button" className="nav-icon-btn" aria-label={open ? "關閉選單" : "開啟選單"} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </div>
+      <div className={`mobile-menu${open ? " open" : ""}`} aria-hidden={!open}>
+        <nav className="mobile-menu-inner">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className={isActive(l.href) ? "active" : ""} aria-current={isActive(l.href) ? "page" : undefined} onClick={() => setOpen(false)}>{l.label}</Link>
+          ))}
+          <Link href="/login" className={isActive("/login") || isActive("/account") ? "active" : ""} onClick={() => setOpen(false)}>{t("login")}</Link>
+          <div className="mobile-menu-lang">{langSelect}</div>
+        </nav>
+      </div>
     </header>
   );
 }

@@ -366,3 +366,84 @@ html,body{overflow-x:clip}
   input[type=range]{height:36px}
   input[type=checkbox],input[type=radio]{width:20px;height:20px;flex:none}
 }
+
+/* Legal modal on login: read policies without leaving the page */
+.legal-inline-link{border:0;background:none;padding:2px 1px;font:inherit;color:var(--forest);
+  font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.legal-extra-links{display:flex;gap:18px;margin-top:18px}
+.legal-modal-backdrop{position:fixed;inset:0;z-index:120;background:rgba(20,38,31,.55);
+  backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px}
+.legal-modal{background:var(--paper);border-radius:20px;width:min(680px,100%);
+  max-height:min(88dvh,860px);display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 24px 64px rgba(0,0,0,.35)}
+.legal-modal-head{display:flex;align-items:center;gap:10px;padding:12px 14px;
+  border-bottom:1px solid var(--line);flex:none}
+.legal-modal-head strong{flex:1;text-align:center;color:var(--forest-2);font-size:17px}
+.legal-modal-back{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);
+  background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;color:var(--forest);
+  cursor:pointer;min-height:44px}
+.legal-modal-close{width:44px;height:44px;flex:none;border:0;background:transparent;
+  color:var(--muted);cursor:pointer;display:grid;place-items:center;border-radius:50%}
+.legal-modal-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 0;flex:none}
+.legal-modal-tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;
+  padding:8px 13px;font-weight:600;color:var(--muted);cursor:pointer;min-height:40px}
+.legal-modal-tabs button.active{background:var(--forest);border-color:var(--forest);color:#fdf8ec}
+.legal-modal-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 22px 18px;
+  overscroll-behavior:contain;overflow-wrap:break-word}
+.legal-modal-body .lede{margin-top:10px}
+.legal-modal-foot{flex:none;padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--line);display:grid}
+.legal-modal-foot .btn{justify-content:center;min-height:48px}
+@media (max-width:560px){
+  .legal-modal-backdrop{padding:0;place-items:stretch}
+  .legal-modal{width:100%;max-height:100dvh;height:100dvh;border-radius:0}
+  .legal-modal-body{padding:6px 18px 18px}
+}
+
+/* Login: one card holding every sign-in method */
+.login-page{max-width:560px}
+.login-head{text-align:center;margin-bottom:22px}
+.login-head .lede{font-size:16.5px;line-height:1.7;max-width:460px;margin:0 auto}
+.login-card{background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--gold);
+  border-radius:24px;padding:clamp(22px,5vw,34px);box-shadow:0 18px 44px rgba(23,48,40,.12);
+  display:grid;gap:16px}
+.login-card .notice{margin:0}
+.login-form{display:grid;gap:16px}
+.login-field{display:grid;gap:8px;font-weight:700;color:var(--forest);font-size:15px}
+.login-field>span{display:inline-flex;align-items:center;gap:7px}
+.login-field input{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:14px;
+  padding:14px 16px;font-size:16px;background:#fff;color:var(--ink)}
+.login-field input:focus{outline:2px solid var(--gold-2);border-color:var(--gold)}
+.login-agree{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.65;
+  color:var(--ink);cursor:pointer}
+.login-agree input[type=checkbox]{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--forest)}
+.login-submit{width:100%;justify-content:center;min-height:54px;font-size:16.5px;border-radius:14px}
+.login-divider{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:13.5px}
+.login-divider::before,.login-divider::after{content:"";flex:1;border-top:1px solid var(--line)}
+.login-alt{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.login-alt .btn{width:100%;justify-content:center;min-height:52px;border-radius:14px;background:#fff}
+.login-card .success{margin:0;text-align:center}
+.login-card .legal-extra-links{justify-content:center;margin:0}
+@media (max-width:480px){.login-alt{grid-template-columns:1fr}}
+
+/* Mobile header: brand + login icon + hamburger */
+.nav-links a.active{color:var(--wine);font-weight:700}
+.nav-mobile-actions{display:none}
+.mobile-menu{display:none}
+@media (max-width:900px){
+  .nav{flex-wrap:wrap;padding:10px 16px}
+  .nav-links{display:none}
+  .nav-mobile-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
+  .nav-icon-btn{width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;
+    color:var(--forest);cursor:pointer;border-radius:12px}
+  .mobile-menu{display:grid;grid-template-rows:0fr;flex-basis:100%;opacity:0;visibility:hidden;
+    transition:grid-template-rows .28s ease,opacity .22s ease,visibility .28s}
+  .mobile-menu.open{grid-template-rows:1fr;opacity:1;visibility:visible}
+  .mobile-menu-inner{overflow:hidden;display:grid;padding:0}
+  .mobile-menu.open .mobile-menu-inner{padding:8px 0 10px}
+  .mobile-menu-inner a{display:flex;align-items:center;min-height:52px;padding:6px 14px;
+    border-radius:12px;font-size:16.5px;font-weight:600;color:var(--forest-2)}
+  .mobile-menu-inner a.active{background:#f3e8cf;color:var(--wine)}
+  .mobile-menu-lang{padding:10px 14px 4px;border-top:1px solid var(--line);margin-top:6px}
+  .mobile-menu-lang .lang-select select{min-height:44px;font-size:15px;padding:8px 10px}
+}
