@@ -70,3 +70,19 @@ export const auth = betterAuth({
     passkey({ rpID, rpName: "SnowRealm Habitat" }),
   ],
 });
+
+// 首次 auth 請求時自動建表（等同 `better-auth migrate`），免手動跑 CLI。
+// 已建表時 getMigrations 回空計畫，重跑無副作用；失敗不快取，下次請求重試。
+let migrationPromise: Promise<void> | null = null;
+export function ensureAuthTables(): Promise<void> {
+  if (authTestMode || !authConfigured) return Promise.resolve();
+  migrationPromise ??= (async () => {
+    const { getMigrations } = await import("better-auth/db/migration");
+    const { runMigrations } = await getMigrations(auth.options);
+    await runMigrations();
+  })().catch((err) => {
+    migrationPromise = null;
+    throw err;
+  });
+  return migrationPromise;
+}
