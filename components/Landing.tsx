@@ -96,7 +96,7 @@ export default function Landing() {
           <p>Cards 是商品入口：靜態賀卡下載傳送、動態賀卡拆緞帶開信封、沉浸世界走進小屋點燈拆禮物。每一份都能客製收件人、祝福與專屬照片，再以私人連結贈送。</p>
           <div className="tier-list">
             <Link href="/experience/nuomi-cat-christmas"><Sparkles size={17} /> 第一層 · 精緻靜態賀卡 <ChevronRight size={16} /></Link>
-            <Link href="/experience/snow-night-letter"><Mail size={17} /> 第二層 · 動態互動賀卡 <ChevronRight size={16} /></Link>
+            <Link href="/experience/snow-night-letter"><Mail size={17} /> 第二層 · 動態賀卡（動畫） <ChevronRight size={16} /></Link>
             <Link href="/experience/christmas-cabin-world"><TreePine size={17} /> 第三層 · 沉浸式聖誕世界 <ChevronRight size={16} /></Link>
           </div>
           <Link className="btn" href="/cards">看所有電子賀卡</Link>
@@ -135,7 +135,7 @@ export default function Landing() {
         <div className="faq">
           {[
             ["需要下載 App 嗎？", "不用。專屬連結用瀏覽器就能開啟，手機、平板、電腦都可以。"],
-            ["聖誕首發真的免費嗎？", "聖誕限定四款首發免費領取。精品款價格確認中，只登記意願，不會收費或自動扣款。"],
+            ["聖誕首發真的免費嗎？", "聖誕首發免費體驗。正式定價：靜態免費、動態卡 NT$49、互動卡 NT$99、沉浸世界 NT$199、企業客製 NT$4,800 起；收費待金流開通，目前不會收費或自動扣款。"],
             ["領取碼弄丟怎麼辦？", "領取碼是解密鑰匙，我們無法代為還原。請寄件人重新建立一份禮物。"],
             ["禮物會過期嗎？", "不會。收藏進寄居所後，節日過後也能再次造訪。"],
             ["實體商品什麼時候有？", "實體賀卡、QR 貼紙與 AR 紅包在規劃中，會與數位世界共用同一套所有權系統。"],

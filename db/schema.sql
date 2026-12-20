@@ -36,3 +36,12 @@ CREATE TABLE IF NOT EXISTS habitat_deletion_requests (
   id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL, scope TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS habitat_business_inquiries (
+  id BIGSERIAL PRIMARY KEY,
+  company TEXT NOT NULL,
+  contact_name TEXT NOT NULL,
+  contact TEXT NOT NULL,
+  quantity TEXT NOT NULL,
+  needs TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

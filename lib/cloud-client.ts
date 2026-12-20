@@ -47,6 +47,7 @@ export async function cloudStatus(): Promise<CloudStatus> {
 export async function uploadCloudGift(params: {
   giftId: string; productSlug: string; code: string; ownerToken: string;
   claimCodeHash: string; bundle: Uint8Array;
+  onProgress?: (pct: number, etaSeconds: number | null) => void;
 }): Promise<{ ok: true }> {
   const cipher = await encryptBytes(params.bundle, params.code);
   const res = await fetch("/api/cloud-gifts", {
@@ -59,11 +60,23 @@ export async function uploadCloudGift(params: {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.uploadUrl) throw new Error(data.error ?? "cloud_register_failed");
-  const put = await fetch(data.uploadUrl, {
-    method: "PUT", headers: { "content-type": "application/octet-stream" },
-    body: cipher.buffer as ArrayBuffer,
+  // XHR 上傳進度與預估時間（超大檔不設硬上限）
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const started = Date.now();
+    xhr.open("PUT", data.uploadUrl);
+    xhr.setRequestHeader("content-type", "application/octet-stream");
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable || !params.onProgress) return;
+      const pct = Math.round((e.loaded / e.total) * 100);
+      const elapsed = (Date.now() - started) / 1000;
+      const eta = e.loaded > 0 ? Math.max(0, Math.round(elapsed * (e.total - e.loaded) / e.loaded)) : null;
+      params.onProgress(pct, eta);
+    };
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("cipher_upload_failed")));
+    xhr.onerror = () => reject(new Error("cipher_upload_failed"));
+    xhr.send(cipher.buffer as ArrayBuffer);
   });
-  if (!put.ok) throw new Error("cipher_upload_failed");
   return { ok: true };
 }
 

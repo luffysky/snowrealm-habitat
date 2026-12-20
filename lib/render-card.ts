@@ -2,6 +2,7 @@
 import type { Product } from "./products";
 import { fontStack, stickerSrc, type CardDesign } from "./design";
 import { createParticles, drawEffects } from "./effects-engine";
+import { ensureFontLoaded } from "./fonts";
 
 export interface RenderData { recipient: string; sender: string; message: string; photo?: string | null }
 
@@ -30,6 +31,7 @@ export async function prepareAssets(product: Product, data: RenderData, design: 
     }
   }
   const photo = data.photo ? await loadImage(data.photo).catch(() => null) : null;
+  await ensureFontLoaded(design.text.font, `${data.recipient}${data.sender}${data.message}`);
   return { bg, stickers, photo, particles: createParticles(design.effects) };
 }
 

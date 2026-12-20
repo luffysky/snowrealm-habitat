@@ -7,8 +7,7 @@ export interface MediaItem {
   poster?: string | null; duration?: number;
   blob: Blob;
 }
-export const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
-export const VIDEO_MAX_BYTES = 80 * 1024 * 1024;
+// 圖片/影片大小不設硬上限，依瀏覽器儲存配額為準（超配額誠實提示）。
 
 const DB_NAME = "snowrealm-habitat-media";
 const STORE = "media";
@@ -103,8 +102,10 @@ export async function addMediaFile(file: File): Promise<MediaItem> {
   const isVideo = file.type.startsWith("video/");
   const isImage = file.type.startsWith("image/");
   if (!isVideo && !isImage) throw new Error("只支援圖片（JPG/PNG/WebP）與影片（MP4/WebM/MOV，依瀏覽器解碼能力）。");
-  if (isImage && file.size > IMAGE_MAX_BYTES) throw new Error(`圖片超過上限 ${formatBytes(IMAGE_MAX_BYTES)}。`);
-  if (isVideo && file.size > VIDEO_MAX_BYTES) throw new Error(`影片超過上限 ${formatBytes(VIDEO_MAX_BYTES)}，請先剪短或壓縮。`);
+  const est = await storageEstimate().catch(() => ({ usage: 0, quota: 0 }));
+  if (est.quota > 0 && est.usage + file.size > est.quota) {
+    throw new Error(`瀏覽器儲存空間不足：已用 ${formatBytes(est.usage)} / 配額 ${formatBytes(est.quota)}，此檔案 ${formatBytes(file.size)} 放不下。請刪除本機媒體庫舊檔案或清除網站資料後再試。`);
+  }
   if (isVideo && !canPlayVideo(file.type)) {
     throw new Error(`這個瀏覽器無法解碼 ${file.type || "此影片格式"}。建議改用 MP4（H.264）或 WebM，或換 Chrome/Safari 再試。`);
   }
@@ -118,6 +119,10 @@ export async function addMediaFile(file: File): Promise<MediaItem> {
     const { poster, duration } = await captureVideoPoster(file);
     item.poster = poster; item.duration = duration;
   }
-  await mediaPut(item);
+  try {
+    await mediaPut(item);
+  } catch {
+    throw new Error("存入本機媒體庫失敗，可能是瀏覽器儲存配額已滿。請刪除舊檔案後再試。");
+  }
   return item;
 }

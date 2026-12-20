@@ -112,6 +112,21 @@ export default function ExportPanel({ product, data, design }: {
       const stream = canvas.captureStream(30);
       const music = design.music && design.music !== "none" ? musicStreamTrack(design.music, DURATION) : null;
       if (music) stream.addTrack(music.track);
+      // 語音留言軌（付費功能）：混入匯出影片
+      let voiceCtx: AudioContext | null = null;
+      if (design.voiceDataUrl) {
+        try {
+          voiceCtx = new AudioContext();
+          const dest = voiceCtx.createMediaStreamDestination();
+          const buf = await (await fetch(design.voiceDataUrl)).arrayBuffer();
+          const audio = await voiceCtx.decodeAudioData(buf);
+          const src = voiceCtx.createBufferSource();
+          src.buffer = audio;
+          src.connect(dest);
+          stream.addTrack(dest.stream.getAudioTracks()[0]);
+          (window as any).__voiceStart = () => src.start();
+        } catch { voiceCtx = null; }
+      }
       const mime = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"]
         .find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m));
       if (!mime) {
@@ -124,6 +139,7 @@ export default function ExportPanel({ product, data, design }: {
       const done = new Promise<void>((r) => { recorder.onstop = () => r(); });
       if (videoEl) { videoEl.currentTime = design.background.videoStart ?? 0; await videoEl.play().catch(() => {}); }
       recorder.start(200);
+      (window as any).__voiceStart?.();
       const start = performance.now();
       await new Promise<void>((resolve) => {
         const tick = () => {
@@ -141,6 +157,7 @@ export default function ExportPanel({ product, data, design }: {
       recorder.stop();
       await done;
       music?.close();
+      voiceCtx?.close().catch(() => {});
       videoEl?.pause();
       const ext = mime.includes("mp4") ? "mp4" : "webm";
       const blob = new Blob(chunks, { type: mime });

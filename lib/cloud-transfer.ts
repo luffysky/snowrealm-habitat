@@ -17,7 +17,7 @@ export function getCloudConfig(): CloudConfig | null {
     secretAccessKey: R2_SECRET_ACCESS_KEY, bucket: R2_BUCKET,
     // 密文長期保留至寄件人撤銷/刪除，不自動到期刪除。
     // 容量與數量上限為可設定參數，免費/付費差異待定價確認後調整。
-    maxCipherBytes: Number(process.env.HABITAT_CLOUD_MAX_BYTES ?? 25 * 1024 * 1024),
+    maxCipherBytes: Number(process.env.HABITAT_CLOUD_MAX_BYTES ?? 0), // 0 = 不設硬上限（防濫用靠速率/數量）
     maxGiftsPerDay: Number(process.env.HABITAT_CLOUD_MAX_GIFTS_PER_DAY ?? 50),
   };
 }

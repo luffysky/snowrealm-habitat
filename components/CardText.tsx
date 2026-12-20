@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { fontStack, type CardDesign } from "@/lib/design";
+import { ensureFontLoaded } from "@/lib/fonts";
 
 /** 特效文字：樣式＋動畫套用在使用者自訂的收件人/祝福/寄件人文字上。
  *  打字機逐字打出＋游標閃爍，速度可調；replayAt 變化時重播。 */
@@ -8,6 +9,7 @@ export default function CardText({ design, recipient, message, sender }: {
   design: CardDesign; recipient: string; message: string; sender: string;
 }) {
   const ts = design.text;
+  useEffect(() => { ensureFontLoaded(ts.font, `${recipient}${message}${sender}`); }, [ts.font, recipient, message, sender]);
   const anim = ts.anim ?? "none";
   const speed = ts.animSpeed ?? 50; // 10-100
   const lines = [`給 ${recipient}`, message, `— ${sender}`];

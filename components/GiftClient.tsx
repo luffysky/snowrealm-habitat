@@ -19,6 +19,16 @@ export default function GiftClient({ giftId }: { giftId: string }) {
   const [encrypted, setEncrypted] = useState("");
 
   const [isCloud, setIsCloud] = useState(false);
+  const [unlockAt, setUnlockAt] = useState<string | null>(null);
+  const [serverNow, setServerNow] = useState<number | null>(null);
+  useEffect(() => {
+    const m = window.location.hash.match(/[#&]unlock=([^&]+)/);
+    if (m) setUnlockAt(decodeURIComponent(m[1]));
+    fetch("/api/time").then((r) => r.json()).then((d) => setServerNow(new Date(d.now).getTime())).catch(() => setServerNow(Date.now()));
+    const t = setInterval(() => setServerNow((n) => (n ? n + 1000 : n)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const locked = Boolean(unlockAt && serverNow && new Date(unlockAt).getTime() > serverNow);
   useEffect(() => {
     const hash = window.location.hash;
     const match = hash.match(/[#&]p=([^&]+)/);
@@ -61,12 +71,14 @@ export default function GiftClient({ giftId }: { giftId: string }) {
         if (!validateGiftPayload(bundle)) throw new Error("invalid");
         setPayload(bundle);
         setStage("revealed");
+        fetch("/api/gift-opened", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ giftId }) }).catch(() => {});
         return;
       }
       const data = await decryptGift(encrypted, code);
       if (!validateGiftPayload(data)) throw new Error("invalid");
       setPayload(data);
       setStage("revealed");
+      fetch("/api/gift-opened", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ giftId }) }).catch(() => {});
     } catch (e) {
       setError(e instanceof Error && e.message === "revoked"
         ? "這份禮物已被寄件人撤銷，雲端密文已刪除，無法開啟。"
@@ -92,6 +104,21 @@ export default function GiftClient({ giftId }: { giftId: string }) {
         <span className="eyebrow">SnowRealm Cards · 專屬禮物</span>
         <h1>{product.name}</h1>
         <Experience product={product} data={payload} giftId={giftId} autoOpen design={payload.design} />
+        {payload.design?.voiceDataUrl && (
+          <div className="voice-box"><p>寄件人的語音留言</p><audio controls src={payload.design.voiceDataUrl} /></div>
+        )}
+        {(payload.design?.cocreation ?? []).length > 0 && (
+          <section className="cocreation-wall">
+            <h2>朋友們一起準備的祝福</h2>
+            {(payload.design?.cocreation ?? []).map((c, i) => (
+              <article key={i} className="feature-card">
+                <p><strong>{c.name}</strong>：{c.text}</p>
+                {c.photo && /* eslint-disable-next-line @next/next/no-img-element */ <img src={c.photo} alt="" className="cocreate-photo" />}
+              </article>
+            ))}
+          </section>
+        )}
+        {payload.design?.decorPack && <DecorGrant />}
         <ReplyBox giftId={giftId} code={code} senderName={payload.sender} productSlug={product.slug} />
         <p className="gift-cta">喜歡這份心意嗎？你也可以為重要的人準備一份。</p>
         <Link className="btn gold" href={`/studio/${product.slug}`}>我也要送一份</Link>
@@ -99,6 +126,23 @@ export default function GiftClient({ giftId }: { giftId: string }) {
     );
   }
 
+  if (locked && unlockAt && serverNow) {
+    const diff = Math.max(0, new Date(unlockAt).getTime() - serverNow);
+    const d = Math.floor(diff / 86400000), h = Math.floor(diff / 3600000) % 24,
+      m2 = Math.floor(diff / 60000) % 60, s2 = Math.floor(diff / 1000) % 60;
+    return (
+      <div className="gift-shell">
+        <SnowCanvas density={60} />
+        <div className="countdown-box">
+          <span className="eyebrow">SnowRealm Cards · 倒數開啟</span>
+          <h1>這份禮物還在沉睡</h1>
+          <p>解鎖時間：{new Date(unlockAt).toLocaleString("zh-TW")}（以伺服器時間為準）</p>
+          <p className="countdown-num">{d} 天 {h} 時 {m2} 分 {s2} 秒</p>
+          <p className="privacy-note">時間到會自動可以開啟，先把領取碼收好。</p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="gift-shell">
       <SnowCanvas density={80} />
@@ -147,4 +191,15 @@ function ReportBox({ giftId }: { giftId: string }) {
       </button>
     </div>
   );
+}
+
+function DecorGrant() {
+  useEffect(() => {
+    try {
+      const owned = JSON.parse(localStorage.getItem("habitat-decor-owned") || "[]");
+      const pack = ["tree", "gift", "nuomi-cat", "candle", "lantern", "lamb", "fu", "ingot"];
+      localStorage.setItem("habitat-decor-owned", JSON.stringify([...new Set([...owned, ...pack])]));
+    } catch { /* ignore */ }
+  }, []);
+  return <p className="notice ok">已獲得專屬空間裝飾包（家具／寵物／季節裝飾），到「我的寄居所」自由擺放。</p>;
 }

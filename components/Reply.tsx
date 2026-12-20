@@ -73,7 +73,17 @@ export function SentGifts() {
   const [sent, setSent] = useState<SentGift[]>([]);
   const [replies, setReplies] = useState<Record<string, ReplyRow[]>>({});
   const [note, setNote] = useState("");
-  useEffect(() => { setSent(loadSent()); }, []);
+  const [opened, setOpened] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    const list = loadSent();
+    setSent(list);
+    if (list.length) {
+      fetch("/api/gift-status", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ giftIds: list.map((g) => g.giftId) }),
+      }).then((r) => r.json()).then((d) => setOpened(d.statuses ?? {})).catch(() => {});
+    }
+  }, []);
 
   const loadReplies = async (g: SentGift) => {
     setNote("");
@@ -108,13 +118,16 @@ export function SentGifts() {
   return (
     <section className="section">
       <h2>我送出的禮物</h2>
-      <p className="privacy-note">收件人的回覆以領取碼加密，只有你這台裝置能解密閱讀。</p>
+      <p className="privacy-note">收件人的回覆以領取碼加密，只有你這台裝置能解密閱讀。已開啟狀態只記錄首次開啟時間，不追蹤收件人裝置。</p>
       {note && <p className="privacy-note" role="status">{note}</p>}
       <div className="sent-list">
         {sent.map((g) => (
           <article key={g.giftId} className="feature-card">
             <h3>{getProduct(g.productSlug)?.name ?? g.productSlug} · 給 {g.recipient}</h3>
             <small>{new Date(g.createdAt).toLocaleString("zh-TW")}</small>
+            <p>{opened[g.giftId]
+              ? <span className="opened-badge">已開啟 · {new Date(opened[g.giftId] as string).toLocaleString("zh-TW")}</span>
+              : <span className="unopened-badge">尚未開啟</span>}</p>
             <div className="preset-row">
               <button type="button" className="btn ghost small" onClick={() => loadReplies(g)}>查看回覆</button>
               <button type="button" className="btn ghost small danger"

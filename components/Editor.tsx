@@ -8,6 +8,8 @@ import {
 } from "@/lib/design";
 import { compressImage, formatBytes, type MediaItem } from "@/lib/media-library";
 import MediaLibrary from "./MediaLibrary";
+import { fontCatalog, ensureFontLoaded } from "@/lib/fonts";
+import { fontStack } from "@/lib/design";
 
 type Tab = "background" | "effects" | "stickers" | "text";
 
@@ -232,12 +234,22 @@ export default function Editor({ design, setDesign, selectedSticker, setSelected
           </div>
           {(design.text.anim ?? "none") !== "none" &&
             slider("動畫速度", design.text.animSpeed ?? 50, 10, 100, 1, (v) => setText({ animSpeed: v }))}
-          <div className="preset-row">
-            {([["serif", "襯線體"], ["sans", "無襯線體"], ["hand", "楷體"]] as const).map(([f, label]) => (
-              <button key={f} type="button" className={design.text.font === f ? "chip active" : "chip"}
-                onClick={() => setText({ font: f })}>{label}</button>
-            ))}
-          </div>
+          {(["手寫", "楷書", "黑體", "襯線"] as const).map((group) => (
+            <div key={group}>
+              <p className="editor-label">{group}字體</p>
+              <div className="preset-row">
+                {fontCatalog.filter((f) => f.group === group).map((f) => (
+                  <button key={f.id} type="button" title={f.source}
+                    className={design.text.font === f.id ? "chip active font-chip" : "chip font-chip"}
+                    style={{ fontFamily: fontStack(f.id) }}
+                    onMouseEnter={() => ensureFontLoaded(f.id)}
+                    onClick={() => { ensureFontLoaded(f.id); setText({ font: f.id }); }}>
+                    {f.name}・聖誕快樂
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
           <label className="slider-row">文字顏色
             <input type="color" value={design.text.color} onChange={(e) => setText({ color: e.target.value })} />
           </label>

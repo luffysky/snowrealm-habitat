@@ -8,6 +8,8 @@ import type { GiftPayload } from "@/lib/gift-crypto";
 import { SnowCanvas, useMusicBox } from "./ui";
 import { addToCollection, isCollected } from "@/lib/store";
 import { defaultDesign, type CardDesign } from "@/lib/design";
+import InteractionPlayer from "./InteractionPlayer";
+import { normalizePlan } from "@/lib/interactions";
 import DesignLayers from "./DesignLayers";
 import ExportPanel from "./ExportPanel";
 import { useLang } from "@/lib/i18n";
@@ -26,19 +28,30 @@ const demoData: ExperienceData = {
 };
 
 export default function Experience({
-  product, data = demoData, giftId, autoOpen = false, design, interactiveStickers, onStickerMove, selectedSticker, onSelectSticker,
+  product, data = demoData, giftId, autoOpen = false, design, interactiveStickers, onStickerMove, selectedSticker, onSelectSticker, previewMode,
 }: {
   product: Product;
   data?: ExperienceData;
   giftId?: string;
   autoOpen?: boolean;
   design?: CardDesign;
+  previewMode?: boolean;
   interactiveStickers?: boolean;
   onStickerMove?: (uid: string, x: number, y: number) => void;
   selectedSticker?: string | null;
   onSelectSticker?: (uid: string | null) => void;
 }) {
   const d = design ?? defaultDesign(product.motion?.effect);
+  const plan = normalizePlan(d.interactions);
+  const [interactionsDone, setInteractionsDone] = useState(false);
+  if (plan.steps.length > 0 && !interactionsDone) {
+    return (
+      <InteractionPlayer plan={plan}
+        occasion={product.occasion === "過年限定" ? "new-year" : "christmas"}
+        image={product.image} previewMode={previewMode}
+        onDone={() => setInteractionsDone(true)} />
+    );
+  }
   if (product.kind === "static") return <StaticCard product={product} data={data} giftId={giftId} design={d}
     interactiveStickers={interactiveStickers} onStickerMove={onStickerMove} selectedSticker={selectedSticker} onSelectSticker={onSelectSticker} />;
   if (product.kind === "dynamic") return <DynamicCard product={product} data={data} giftId={giftId} autoOpen={autoOpen} design={d}

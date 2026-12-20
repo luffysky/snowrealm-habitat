@@ -1,4 +1,6 @@
+import { fontById } from "./fonts";
 // 客製設計資料：背景 / 特效 / 貼紙 / 文字。同一份參數驅動預覽、收件人畫面、PNG、GIF、影片匯出。
+import type { InteractionPlan } from "./interactions";
 export type EffectId =
   | "snow" | "blizzard" | "stars" | "gold-dust" | "confetti" | "hearts"
   | "bubbles" | "fireflies" | "sakura" | "aurora" | "bokeh" | "fireworks"
@@ -23,8 +25,13 @@ export interface CardDesign {
   effects: EffectSetting[];
   stickers: StickerItem[];
   music?: string; // 音樂庫 track id，"none"=靜音
+  interactions?: InteractionPlan; // 買家編排的互動環節（收件人完成才揭曉）
+  voiceDataUrl?: string | null; // 語音留言（付費功能，首發免費體驗）
+  unlockAt?: string | null; // 倒數開啟解鎖時間 ISO（付費功能）
+  cocreation?: { name: string; text: string; photo?: string | null }[]; // 多人共創留言（付費功能）
+  decorPack?: boolean; // 專屬空間裝飾包（沉浸版附，付費功能）
   text: {
-    font: "serif" | "sans" | "hand";
+    font: string; // fontCatalog id（lib/fonts.ts）
     color: string; stroke: boolean; shadow: boolean;
     size: number; align: "left" | "center" | "right";
     x: number; y: number; // 百分比，文字區塊中心
@@ -122,12 +129,13 @@ export const defaultDesign = (effectId?: string): CardDesign => ({
   text: { font: "serif", color: "#fdf8ec", stroke: false, shadow: true, size: 100, align: "center", x: 50, y: 82, style: "classic", anim: "none", animSpeed: 50 },
 });
 
-export const fontStack = (font: CardDesign["text"]["font"]) =>
-  font === "serif"
-    ? "'Noto Serif TC','Songti TC',Georgia,serif"
-    : font === "hand"
-      ? "'DFKai-SB','KaiTi','Noto Serif TC',serif"
-      : "'Noto Sans TC','PingFang TC',system-ui,sans-serif";
+export const fontStack = (font: string) => {
+  const f = fontById(font);
+  if (!f || f.id === "serif") return "'Noto Serif TC','Songti TC',Georgia,serif";
+  if (f.id === "sans") return "'Noto Sans TC','PingFang TC',system-ui,sans-serif";
+  if (f.id === "hand") return "'DFKai-SB','KaiTi','Noto Serif TC',serif";
+  return `'${f.family}','Noto Serif TC','Noto Sans TC',serif`;
+};
 
 /** 自訂背景放進加密 payload 的大小上限（dataURL 字元數，約 260KB 圖片） */
 export const CUSTOM_BG_PAYLOAD_LIMIT = 350000;
@@ -144,6 +152,6 @@ export function randomDesign(): CardDesign {
     }));
   return {
     ...defaultDesign(), effects, stickers,
-    text: { ...defaultDesign().text, font: pick(["serif", "sans", "hand"] as const), color: pick(["#fdf8ec", "#e8cf9e", "#ffffff", "#ffd9dc"]) },
+    text: { ...defaultDesign().text, font: pick(["serif", "sans", "chenyu", "iansui", "wenkai"] as const), color: pick(["#fdf8ec", "#e8cf9e", "#ffffff", "#ffd9dc"]) },
   };
 }

@@ -11,6 +11,12 @@ import { blessingCategories } from "@/lib/blessings";
 import { musicTracks } from "@/lib/music";
 import { useMusicBox } from "./ui";
 import QrShare from "./QrShare";
+import ScheduleGift from "./ScheduleGift";
+import PaidFeatures from "./PaidFeatures";
+import AiAssistant from "./AiAssistant";
+import { shareGiftFlexToLine, liffEnabled } from "@/lib/liff";
+import InteractionDesigner from "./InteractionDesigner";
+import { normalizePlan } from "@/lib/interactions";
 import {
   defaultDesign, CUSTOM_BG_PAYLOAD_LIMIT, type CardDesign,
 } from "@/lib/design";
@@ -66,7 +72,7 @@ export default function Studio({ product }: { product: Product }) {
     photo: null,
   };
   const hasLocalMedia = design.background.type !== "illustration";
-  const embedBytes = design.background.image?.length ?? 0;
+  const embedBytes = (design.background.image?.length ?? 0) + (design.interactions?.steps.reduce((n, s) => n + (s.image?.startsWith("data:") ? s.image.length : 0), 0) ?? 0);
   const embedTooLarge = hasLocalMedia && embedBytes > CUSTOM_BG_PAYLOAD_LIMIT;
 
   const createGift = async () => {
@@ -115,8 +121,10 @@ export default function Studio({ product }: { product: Product }) {
         }));
         await uploadCloudGift({
           giftId, productSlug: product.slug, code, ownerToken, claimCodeHash, bundle,
+          onProgress: (pct, eta) => setError(`加密密文上傳中 ${pct}%${eta !== null && eta > 2 ? `，預估還要 ${eta} 秒` : ""}…`),
         });
-        const link = `${window.location.origin}/gift/${giftId}#cloud=1`;
+        setError("");
+        const link = `${window.location.origin}/gift/${giftId}#cloud=1${design.unlockAt ? `&unlock=${encodeURIComponent(design.unlockAt)}` : ""}`;
         setCreated({ link, code, giftId, ownerToken, cloud: true, mode });
         addSent({ giftId, code, ownerToken, productSlug: product.slug, recipient, sender, createdAt: new Date().toISOString() });
       } else {
@@ -127,7 +135,7 @@ export default function Studio({ product }: { product: Product }) {
         const encrypted = await encryptGift(
           { productSlug: product.slug, ...data, design: embedDesign, createdAt: new Date().toISOString() }, code,
         );
-        const link = `${window.location.origin}/gift/${giftId}#p=${encrypted}`;
+        const link = `${window.location.origin}/gift/${giftId}#p=${encrypted}${design.unlockAt ? `&unlock=${encodeURIComponent(design.unlockAt)}` : ""}`;
         let cloudRegistered = false;
         try {
           const res = await fetch("/api/gifts", {
@@ -219,6 +227,13 @@ export default function Studio({ product }: { product: Product }) {
         <Editor design={design} setDesign={setDesign}
           selectedSticker={selectedSticker} setSelectedSticker={setSelectedSticker} />
 
+        <AiAssistant design={design} setDesign={setDesign} recipient={recipient} setMessage={setMessage} occasion={product.occasion} />
+          <PaidFeatures design={design} setDesign={setDesign} recipient={recipient} />
+          <InteractionDesigner
+          plan={normalizePlan(design.interactions)}
+          setPlan={(interactions) => setDesign({ ...design, interactions })}
+          occasion={product.occasion === "過年限定" ? "new-year" : "christmas"} />
+
         <fieldset className="mode-box">
           <legend>贈送方式（媒體怎麼到收件人手上）</legend>
           <label className={mode === "local" ? "mode-option active" : "mode-option"}>
@@ -279,6 +294,13 @@ export default function Studio({ product }: { product: Product }) {
               copy(`我準備了一份聖誕禮物給你，打開連結後輸入領取碼就能開啟：\n${created.link}`, "share")}>
               <Send size={15} /> {copied === "share" ? "已複製分享文案" : "複製分享文案"}
             </button>
+            {liffEnabled && (
+              <button type="button" className="btn ghost small" onClick={async () => {
+                const ok = await shareGiftFlexToLine({ link: created.link, recipient: recipient || "重要的人", productName: product.name, imageUrl: `${window.location.origin}${product.image}` });
+                if (!ok) copy(created.link, "link");
+              }}>用 LINE 傳給好友</button>
+            )}
+            <ScheduleGift giftId={created.giftId} link={created.link} senderName={sender} />
             <QrShare link={created.link} productName={product.name} recipient={recipient} image={product.image} theme={product.occasion === "過年限定" ? "new-year" : "christmas"} />
             <p className="privacy-note">
               {created.mode === "cloud"
@@ -296,7 +318,7 @@ export default function Studio({ product }: { product: Product }) {
       </form>
       <div className="studio-preview">
         <span className="eyebrow">即時預覽 · {product.kindLabel}（貼紙可直接拖曳）</span>
-        <Experience product={product} data={data} design={design} autoOpen
+        <Experience product={product} data={data} design={design} autoOpen previewMode
           interactiveStickers onSelectSticker={setSelectedSticker} selectedSticker={selectedSticker}
           onStickerMove={(uid, x, y) => setDesign({
             ...design,
@@ -313,7 +335,7 @@ export function IntentPanel({ product }: { product: Product }) {
   return (
     <div className="intent-panel">
       <h2>{product.name}</h2>
-      <p>這是精品款，首發價格確認中。先登記意願，開放時優先通知你；登記完全免費，不會收費，也不會自動扣款。</p>
+      <p>聖誕首發免費體驗中。正式定價：動態卡 NT$49、互動卡 NT$99、沉浸世界 NT$199；收費待金流開通，目前完全免費，不會收費，也不會自動扣款。</p>
       {done ? (
         <p className="success" role="status">
           <Check size={17} /> 登記完成{done.cloud ? "，已存入雲端名單" : "（目前保存在這台裝置，雲端名單開通後同步）"}。開放時會通知你。

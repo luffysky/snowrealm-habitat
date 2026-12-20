@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, ensureSchema, sha256Hex } from "@/lib/db";
+import { linePush } from "@/lib/line-push";
 
 // 收件人回覆：回覆內容在瀏覽器端以領取碼加密，伺服器只存密文。
 // 不是公開留言牆：讀取需寄件人 ownerToken，刪除/檢舉同樣驗證身分。
@@ -36,6 +37,11 @@ export async function POST(req: NextRequest) {
     const count = await sql`SELECT count(*)::int AS n FROM habitat_replies WHERE gift_id = ${body.giftId}`;
     if ((count[0]?.n ?? 0) >= 20) return NextResponse.json({ error: "reply_limit" }, { status: 429 });
     await sql`INSERT INTO habitat_replies (gift_id, cipher) VALUES (${body.giftId}, ${String(body.cipher)})`;
+    try {
+      const rows = await sql`SELECT line_user_id FROM habitat_gift_opens WHERE gift_id=${body.giftId}`;
+      const uid = (rows as any[])[0]?.line_user_id;
+      if (uid) await linePush(uid, "收件人回覆了你的禮物。到「我的收藏／我送出的禮物」閱讀：https://habitat.snowrealm.pet/collection");
+    } catch { /* 推播失敗不影響回覆 */ }
     return NextResponse.json({ created: true });
   }
 

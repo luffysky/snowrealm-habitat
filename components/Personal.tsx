@@ -22,13 +22,9 @@ export function HabitatClient() {
       <span className="eyebrow">SnowRealm Habitat</span>
       <h1>{t("myHabitat")}</h1>
       <p className="lede">這是你的私人數位空間。收到的賀卡與世界會陳列在這裡，節日過後也能隨時回來。</p>
-      <div className="habitat-room">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/assets/habitat-room.webp" alt="私人寄居所房間" />
-        <div className="habitat-room-note">
-          <Home size={18} /> 你的房間 · 已收藏 {list.length} 份禮物
-        </div>
-      </div>
+      <ButlerCard count={list.length} />
+      <p><Link className="btn gold" href="/panorama">進入 360 全景寄居所</Link></p>
+      <DecorRoom count={list.length} />
       {list.length === 0 ? (
         <div className="empty-box">
           <Gift size={28} />
@@ -130,6 +126,91 @@ export function AccountClient() {
         <Link className="btn" href="/habitat">我的寄居所</Link>
         <Link className="btn ghost" href="/collection">我的收藏</Link>
       </div>
+    </div>
+  );
+}
+
+const DECOR_CATALOG: { type: string; name: string }[] = [
+  { type: "tree", name: "聖誕樹" }, { type: "gift", name: "禮物盒" },
+  { type: "nuomi-cat", name: "糯米貓寵物" }, { type: "candle", name: "蠟燭" },
+  { type: "lantern", name: "燈籠" }, { type: "lamb", name: "羊吉祥物" },
+  { type: "fu", name: "福字" }, { type: "ingot", name: "元寶" },
+  { type: "snowman", name: "雪人" }, { type: "wreath", name: "花圈" },
+];
+function DecorRoom({ count }: { count: number }) {
+  const [owned, setOwned] = useState<string[]>([]);
+  const [placed, setPlaced] = useState<{ type: string; x: number; y: number }[]>([]);
+  useEffect(() => {
+    try {
+      setOwned(JSON.parse(localStorage.getItem("habitat-decor-owned") || "[]"));
+      setPlaced(JSON.parse(localStorage.getItem("habitat-decor-placed") || "[]"));
+    } catch { /* ignore */ }
+  }, []);
+  const save = (next: typeof placed) => {
+    setPlaced(next);
+    localStorage.setItem("habitat-decor-placed", JSON.stringify(next));
+  };
+  const drag = (idx: number) => (e: React.PointerEvent) => {
+    const room = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
+    const move = (ev: PointerEvent) => {
+      const x = Math.min(92, Math.max(2, ((ev.clientX - room.left) / room.width) * 100));
+      const y = Math.min(88, Math.max(4, ((ev.clientY - room.top) / room.height) * 100));
+      setPlaced((prev) => prev.map((p, i) => (i === idx ? { ...p, x, y } : p)));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setPlaced((prev) => { localStorage.setItem("habitat-decor-placed", JSON.stringify(prev)); return prev; });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return (
+    <div>
+      <div className="habitat-room">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/assets/habitat-room.webp" alt="私人寄居所房間" />
+        {placed.map((p, i) => (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img key={i} src={`/assets/stickers/${p.type}.png`} alt="" className="decor-item"
+            style={{ left: `${p.x}%`, top: `${p.y}%` }} onPointerDown={drag(i)}
+            onDoubleClick={() => save(placed.filter((_, j) => j !== i))} />
+        ))}
+        <div className="habitat-room-note">
+          <Home size={18} /> 你的房間 · 已收藏 {count} 份禮物
+        </div>
+      </div>
+      <h3>專屬空間裝飾 <span className="paid-badge">付費功能・聖誕首發免費體驗</span></h3>
+      {owned.length === 0 ? (
+        <p className="privacy-note">收到附裝飾包的沉浸禮物後，家具／寵物／季節裝飾會出現在這裡，點選放進房間、拖曳調整位置、雙擊移除。</p>
+      ) : (
+        <div className="decor-palette">
+          {DECOR_CATALOG.filter((d) => owned.includes(d.type)).map((d) => (
+            <button key={d.type} type="button" title={`放上${d.name}`}
+              onClick={() => save([...placed, { type: d.type, x: 20 + Math.random() * 55, y: 55 + Math.random() * 25 }])}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/assets/stickers/${d.type}.png`} alt={d.name} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ButlerCard({ count }: { count: number }) {
+  const now = new Date();
+  const christmas = new Date(now.getFullYear(), 11, 25);
+  const days = Math.ceil((christmas.getTime() - now.getTime()) / 86400000);
+  const tip = days >= 0 && days <= 30
+    ? `距離聖誕節還有 ${days} 天，現在做卡剛剛好，排程寄送可以準時送達。`
+    : "過年紅包世界已開放提前體驗，羊年吉祥物在等你。";
+  return (
+    <div className="butler-card">
+      <strong>寄居所管家</strong>
+      <p>{tip}</p>
+      <p>{count > 0 ? `你的收藏架上有 ${count} 份禮物，每一份都是一個可以回去的世界。` : "收藏架還是空的，第一份禮物會讓這裡開始有故事。"}</p>
+      <Link className="btn gold small" href="/shop">去挑一份禮物</Link>
     </div>
   );
 }

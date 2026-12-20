@@ -27,6 +27,38 @@ export async function ensureSchema() {
       )`;
       await sql`ALTER TABLE habitat_gifts ADD COLUMN IF NOT EXISTS cloud_key TEXT`;
       await sql`ALTER TABLE habitat_gifts ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`;
+      await sql`CREATE TABLE IF NOT EXISTS habitat_scheduled_gifts (
+        id BIGSERIAL PRIMARY KEY,
+        gift_id TEXT NOT NULL,
+        gift_link TEXT NOT NULL,
+        recipient_email TEXT NOT NULL,
+        sender_name TEXT NOT NULL DEFAULT '',
+        sender_email TEXT,
+        send_at TIMESTAMPTZ NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        attempts INT NOT NULL DEFAULT 0,
+        last_error TEXT,
+        cancel_token_hash TEXT NOT NULL,
+        sent_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+      await sql`CREATE TABLE IF NOT EXISTS habitat_gift_opens (
+        gift_id TEXT PRIMARY KEY,
+        opened_at TIMESTAMPTZ,
+        notify_email TEXT,
+        notified_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+      await sql`ALTER TABLE habitat_gift_opens ADD COLUMN IF NOT EXISTS line_user_id TEXT`;
+      await sql`CREATE TABLE IF NOT EXISTS habitat_business_inquiries (
+        id BIGSERIAL PRIMARY KEY,
+        company TEXT NOT NULL,
+        contact_name TEXT NOT NULL,
+        contact TEXT NOT NULL,
+        quantity TEXT NOT NULL,
+        needs TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
       await sql`CREATE TABLE IF NOT EXISTS habitat_intents (
         id BIGSERIAL PRIMARY KEY,
         product_slug TEXT NOT NULL,

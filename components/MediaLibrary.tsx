@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Upload, Trash2, Film, ImageIcon, HardDrive } from "lucide-react";
 import {
   addMediaFile, mediaList, mediaDelete, mediaClear, storageEstimate,
-  formatBytes, IMAGE_MAX_BYTES, VIDEO_MAX_BYTES, type MediaItem,
+  formatBytes, type MediaItem,
 } from "@/lib/media-library";
 
 /** 本機媒體庫：IndexedDB，只存這台裝置。onPick 選用時回傳媒體。 */
@@ -48,12 +48,12 @@ export default function MediaLibrary({ onPick, compact = false }: {
     <div className="media-library">
       <div className="media-head">
         <strong><HardDrive size={16} /> 本機媒體庫</strong>
-        <span>已用 {formatBytes(totalBytes)}{estimate.quota ? ` · 瀏覽器配額約 ${formatBytes(estimate.quota)}` : ""}</span>
+        <span>已用 {formatBytes(totalBytes)}{estimate.quota ? ` · 配額約 ${formatBytes(estimate.quota)} · 剩餘約 ${formatBytes(Math.max(0, estimate.quota - estimate.usage))}` : ""}</span>
       </div>
       <p className="privacy-note">
         圖片與影片只存在這台裝置的瀏覽器（IndexedDB），不上傳伺服器。
         清除瀏覽器網站資料會一併刪掉，換裝置不會同步；雲端同步是未來 opt-in 功能，目前沒有。
-        圖片上限 {formatBytes(IMAGE_MAX_BYTES)}、影片上限 {formatBytes(VIDEO_MAX_BYTES)}（MP4/WebM/MOV 依瀏覽器解碼能力）。
+        圖片與影片大小不設上限，依瀏覽器儲存配額為準（MP4/WebM/MOV 依瀏覽器解碼能力）。
       </p>
       <div
         className="drop-zone"

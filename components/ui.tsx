@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useLang, langLabels, Lang } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
 import { createMusicPlayer } from "@/lib/music";
+import { productPriceText } from "@/lib/pricing";
 
 export function Nav() {
   const { t, lang, setLang } = useLang();
@@ -25,6 +26,7 @@ export function Nav() {
     { href: "/collections/new-year", label: t("newYear") },
     { href: "/habitat", label: t("habitat") },
     { href: "/collection", label: t("collection") },
+    { href: "/business", label: t("business") },
   ];
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const langSelect = (
@@ -83,6 +85,8 @@ export function Footer() {
           <Link href="/cards">SnowRealm Cards</Link>
           <Link href="/collections/christmas">聖誕限定系列</Link>
           <Link href="/collections/new-year">過年限定系列・羊年</Link>
+          <Link href="/business">企業版・整批賀卡</Link>
+          <Link href="/ar/red-packet">AR 紅包原型</Link>
         </div>
         <div>
           <strong>我的世界</strong>
@@ -102,9 +106,10 @@ export function Footer() {
           <Link href="/terms">服務條款</Link>
           <Link href="/cookies">Cookie 說明</Link>
           <Link href="/copyright">版權與檢舉</Link>
+          <Link href="/support">客服</Link>
         </div>
       </div>
-      <p className="footer-note">© 2026 SnowRealm 造界所 · 聖誕首發免費領取中，精品款價格確認中，不會在未告知下收費。</p>
+      <p className="footer-note">© 2026 SnowRealm 造界所 · 聖誕首發免費體驗中，正式收費待金流開通，目前不會收取任何費用。</p>
     </footer>
   );
 }
@@ -123,11 +128,7 @@ export function ProductCard({ product }: { product: Product }) {
         <h3>{product.name}</h3>
         <p>{product.tagline}</p>
         <div className="product-actions">
-          <span className={product.access === "free" ? "price free" : "price"}>
-            {product.access === "free"
-              ? product.occasion === "過年限定" ? "過年限定・免費領取" : t("freeLaunch")
-              : "價格確認中"}
-          </span>
+          <span className="price free">{productPriceText(product.kind)}</span>
           <Link className="btn small" href={`/product/${product.slug}`}>查看商品</Link>
         </div>
       </div>

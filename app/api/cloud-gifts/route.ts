@@ -3,7 +3,7 @@ import { getDb, ensureSchema, sha256Hex } from "@/lib/db";
 import { getCloudConfig, R2CipherStore } from "@/lib/cloud-transfer";
 
 // 模式 C 加密雲端傳送：Neon 只存 metadata（密文位置/狀態），R2 只存密文。
-// 密文長期保留至寄件人撤銷/刪除，不自動到期刪除。含大小上限與速率限制。
+// 密文長期保留至寄件人撤銷/刪除，不自動到期刪除。檔案大小不設硬上限，防濫用靠速率與數量限制。
 // R2 或 Neon 未配置時 configured:false，UI 停用此模式。
 export async function GET() {
   const config = getCloudConfig();
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     if (!body.productSlug || !body.claimCodeHash || !body.ownerToken || !body.cipherBytes) {
       return NextResponse.json({ error: "bad_request" }, { status: 400 });
     }
-    if (body.cipherBytes > config.maxCipherBytes) {
+    if (config.maxCipherBytes > 0 && body.cipherBytes > config.maxCipherBytes) {
       return NextResponse.json({ error: "cipher_too_large", maxCipherBytes: config.maxCipherBytes }, { status: 413 });
     }
     // 數量上限：全站每日建立上限（可設定參數）
