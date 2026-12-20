@@ -411,17 +411,16 @@ function Quiz({ step, onComplete }: { step: InteractionStep; onComplete: (t?: st
   const [tries, setTries] = useState(0);
   const [shake, setShake] = useState(false);
   return (
-    <form className="ip-stage ip-center" onSubmit={(e) => {
-      e.preventDefault();
-      if (answerMatches(input, step.answer)) onComplete();
-      else { setTries(tries + 1); setShake(true); setTimeout(() => setShake(false), 500); }
-    }}>
+    <div className="ip-stage ip-center">
       <p className="ip-question">{step.question || "回答問題解鎖"}</p>
       <input className={`ip-answer${shake ? " shake" : ""}`} value={input}
-        onChange={(e) => setInput(e.target.value)} placeholder="輸入你的答案" required />
-      <button type="submit" className="btn gold">回答</button>
+        onChange={(e) => setInput(e.target.value)} placeholder="輸入你的答案" />
+      <button type="button" className="btn gold" onClick={() => {
+        if (answerMatches(input, step.answer)) onComplete();
+        else { setTries(tries + 1); setShake(true); setTimeout(() => setShake(false), 500); }
+      }}>回答</button>
       {tries > 0 && <p className="ip-status">還不對喔{tries >= 2 ? "，想想你們的回憶" : ""}（已試 {tries} 次）</p>}
-    </form>
+    </div>
   );
 }
 
