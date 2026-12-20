@@ -14,6 +14,7 @@ export default function Landing() {
     animate(".hero-reveal", { opacity: [0, 1], translateY: [28, 0], duration: 950, delay: stagger(140), ease: "outCubic" });
   }, []);
   const christmas = products.filter((p) => p.occasion === "聖誕限定");
+  const newYear = products.filter((p) => p.occasion === "過年限定");
   return (
     <div ref={heroRef}>
       <section className="hero">
@@ -70,6 +71,17 @@ export default function Landing() {
         <div className="product-grid">
           {christmas.map((p) => <ProductCard key={p.slug} product={p} />)}
         </div>
+      </section>
+
+      <section className="section">
+        <SectionTitle eyebrow="Lunar New Year 2027 · 羊年" title="過年限定・提前體驗"
+          sub="2027 羊年春節（除夕 2 月 5 日、初一 2 月 6 日）系列已開放先行體驗：紅包世界、舞獅、燈籠夜市、羊年吉祥物，現在就能客製贈送。" />
+        <div className="product-grid">
+          {newYear.map((p) => <ProductCard key={p.slug} product={p} />)}
+        </div>
+        <p style={{ textAlign: "center", marginTop: 18 }}>
+          <Link className="btn gold" href="/collections/new-year">看過年限定全系列</Link>
+        </p>
       </section>
 
       <section className="section split">

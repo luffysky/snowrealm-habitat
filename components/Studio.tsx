@@ -279,7 +279,7 @@ export default function Studio({ product }: { product: Product }) {
               copy(`我準備了一份聖誕禮物給你，打開連結後輸入領取碼就能開啟：\n${created.link}`, "share")}>
               <Send size={15} /> {copied === "share" ? "已複製分享文案" : "複製分享文案"}
             </button>
-            <QrShare link={created.link} productName={product.name} />
+            <QrShare link={created.link} productName={product.name} recipient={recipient} image={product.image} theme={product.occasion === "過年限定" ? "new-year" : "christmas"} />
             <p className="privacy-note">
               {created.mode === "cloud"
                 ? "加密雲端傳送：伺服器只存密文，長期保留直到你撤銷刪除。"

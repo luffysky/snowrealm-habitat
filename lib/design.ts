@@ -80,6 +80,12 @@ export const officialBackgrounds: { name: string; src: string }[] = [
   { name: "極光小屋", src: "/assets/card-aurora-cabin.webp" },
   { name: "小屋世界", src: "/assets/cabin-world.webp" },
   { name: "冬日房間", src: "/assets/habitat-room.webp" },
+  { name: "紅包世界", src: "/assets/card-red-envelope-world.webp" },
+  { name: "舞獅迎春", src: "/assets/card-lion-dance.webp" },
+  { name: "燈籠夜市", src: "/assets/card-lantern-market.webp" },
+  { name: "年夜飯", src: "/assets/card-reunion-dinner.webp" },
+  { name: "羊年吉祥物", src: "/assets/card-lamb-mascot.webp" },
+  { name: "煙火跨年", src: "/assets/card-newyear-fireworks.webp" },
 ];
 
 export const stickerCatalog: { type: string; name: string }[] = [
@@ -99,6 +105,12 @@ export const stickerCatalog: { type: string; name: string }[] = [
   { type: "holly", name: "冬青" }, { type: "gift-sack", name: "禮物袋" },
   { type: "snow-globe", name: "雪球" }, { type: "string-lights", name: "燈串" },
   { type: "star-wand", name: "星星棒" }, { type: "candy-wreath", name: "拐杖糖圈" },
+  { type: "fu", name: "福字" }, { type: "lantern", name: "燈籠" },
+  { type: "red-envelope", name: "紅包" }, { type: "firecrackers", name: "鞭炮" },
+  { type: "ingot", name: "元寶" }, { type: "oranges", name: "橘子" },
+  { type: "nian-gao", name: "年糕" }, { type: "lion-head", name: "舞獅頭" },
+  { type: "couplets", name: "春聯" }, { type: "plum-blossom", name: "梅花" },
+  { type: "auspicious-cloud", name: "祥雲" }, { type: "lamb", name: "羊吉祥物" },
 ];
 export const stickerSrc = (type: string) => `/assets/stickers/${type}.png`;
 

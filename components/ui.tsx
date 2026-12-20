@@ -122,7 +122,9 @@ export function ProductCard({ product }: { product: Product }) {
         <p>{product.tagline}</p>
         <div className="product-actions">
           <span className={product.access === "free" ? "price free" : "price"}>
-            {product.access === "free" ? t("freeLaunch") : "價格確認中"}
+            {product.access === "free"
+              ? product.occasion === "過年限定" ? "過年限定・免費領取" : t("freeLaunch")
+              : "價格確認中"}
           </span>
           <Link className="btn small" href={`/product/${product.slug}`}>查看商品</Link>
         </div>

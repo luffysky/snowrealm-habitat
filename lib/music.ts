@@ -47,6 +47,21 @@ export const musicTracks: MusicTrack[] = [
   },
 ];
 
+musicTracks.push(
+  {
+    id: "cny-gongxi", name: "恭喜恭喜", source: "公有領域旋律（1945 陳歌辛），本站自製編曲",
+    tempo: 0.44,
+    notes: n("72:1 72:1 74:1 76:1 79:2 76:1 79:1 81:2 79:1 76:1 74:1 72:1 74:2 0:2 72:1 72:1 74:1 76:1 79:2 76:1 79:1 84:2 81:1 79:1 76:1 74:1 72:2 0:2"),
+    bass: n("48:2 55:2 53:2 55:2 48:2 55:2 50:2 55:2 48:2 55:2 53:2 55:2 48:2 55:2 48:2 55:2"),
+  },
+  {
+    id: "cny-spring", name: "春之聲", source: "本站原創五聲音階旋律與編曲",
+    tempo: 0.5,
+    notes: n("72:1 74:1 76:1 79:1 81:2 79:1 76:1 74:1 76:2 0:1 79:1 81:1 84:2 81:1 79:1 76:1 74:1 72:2 0:2"),
+    bass: n("48:2 55:2 53:2 55:2 48:2 55:2 50:2 55:2 48:2 55:2"),
+  },
+);
+
 export const getTrack = (id?: string) => musicTracks.find((t) => t.id === id) ?? musicTracks[0];
 
 const freq = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
