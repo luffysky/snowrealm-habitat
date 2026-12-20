@@ -1,0 +1,1 @@
+{"schema":1,"objects":[{"id":"tree","label":"聖誕樹","kind":"light","actions":[{"type":"toggle","target":"tree"}]},{"id":"gift","label":"禮物盒","kind":"gift","actions":[{"type":"reveal","target":"letter"},{"type":"unlock","target":"letter"}]},{"id":"letter","label":"私人信件","kind":"letter","visible":false,"locked":true,"actions":[]}]}
