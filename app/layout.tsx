@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import { LangProvider } from "@/lib/i18n";
+import { Nav, Footer } from "@/components/ui";
+
+export const metadata: Metadata = {
+  title: "SnowRealm Habitat 萬物寄居所｜送給重要的人一個世界",
+  description: "SnowRealm Cards 電子賀卡與沉浸式禮物世界。每一份回憶，都值得擁有一個家。",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="zh-TW">
+      <body>
+        <LangProvider>
+          <Nav />
+          <main>{children}</main>
+          <Footer />
+        </LangProvider>
+      </body>
+    </html>
+  );
+}

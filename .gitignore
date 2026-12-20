@@ -1,0 +1,9 @@
+node_modules/
+.next/
+dist/
+.env*.local
+*.tsbuildinfo
+next-env.d.ts
+
+# decoded from assets-b64 by scripts/decode-assets.mjs
+public/assets/
