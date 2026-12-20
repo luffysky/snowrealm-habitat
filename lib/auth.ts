@@ -1,0 +1,72 @@
+import { betterAuth } from "better-auth";
+import { magicLink } from "better-auth/plugins";
+import { passkey } from "@better-auth/passkey";
+import { memoryAdapter } from "better-auth/adapters/memory";
+import { Pool } from "pg";
+import { writeFileSync } from "node:fs";
+
+// 會員系統（Better Auth）：Email 魔法連結 + Passkey + Google OAuth。
+// 不自己存密碼；session 為 httpOnly cookie。
+// DATABASE_URL 由 Vercel 專案 snowrealm-habitat 的 Storage/Neon 整合注入全部環境，
+// 不另開外部 Neon 帳號。未配置時 authConfigured=false，UI 誠實顯示未啟用。
+// AUTH_TEST_MODE=1 時用記憶體 adapter + 本機擷取魔法連結，僅供本機 E2E 測試替身。
+
+export const authTestMode = process.env.AUTH_TEST_MODE === "1";
+export const smtpConfigured = Boolean(process.env.RESEND_API_KEY); // 寄信服務：Resend
+export const googleConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+export const authConfigured = authTestMode || Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET);
+
+const baseURL = process.env.BETTER_AUTH_URL || "http://localhost:3000";
+const rpID = (() => { try { return new URL(baseURL).hostname; } catch { return "localhost"; } })();
+
+async function sendMagicLinkEmail(email: string, url: string) {
+  if (authTestMode) {
+    // 測試替身：把連結寫到本機檔案供 E2E 讀取，正式環境永遠不走這條。
+    writeFileSync("/tmp/habitat-magic-link.txt", url);
+    return;
+  }
+  if (!smtpConfigured) throw new Error("RESEND_API_KEY not configured");
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      from: process.env.RESEND_FROM || "SnowRealm Habitat <service@snowrealm.pet>",
+      to: [email],
+      subject: "SnowRealm Habitat 登入連結（10 分鐘內有效）",
+      text: `點此登入 SnowRealm Habitat 萬物寄居所：\n${url}\n\n連結 10 分鐘內有效且只能用一次。若不是你本人操作，請忽略這封信。`,
+    }),
+  });
+  if (!res.ok) throw new Error(`Resend send failed: ${res.status}`);
+}
+
+const memoryDb: Record<string, unknown[]> = { user: [], session: [], account: [], verification: [], passkey: [] };
+
+export const auth = betterAuth({
+  appName: "SnowRealm Habitat",
+  baseURL,
+  secret: process.env.BETTER_AUTH_SECRET || (authTestMode ? "test-mode-secret-not-for-production" : undefined),
+  database: authTestMode
+    ? memoryAdapter(memoryDb)
+    : new Pool({ connectionString: process.env.DATABASE_URL || "postgres://invalid" }),
+  emailAndPassword: { enabled: false }, // 不存密碼
+  socialProviders: googleConfigured
+    ? { google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET! } }
+    : {},
+  session: {
+    expiresIn: 60 * 60 * 24 * 30, // 30 天
+    updateAge: 60 * 60 * 24,
+    cookieCache: { enabled: false },
+  },
+  rateLimit: { enabled: true, window: 60, max: 30 },
+  user: {
+    deleteUser: { enabled: true },
+  },
+  plugins: [
+    magicLink({
+      expiresIn: 60 * 10, // 10 分鐘短效、一次性（Better Auth 原子消費 token）
+      rateLimit: { window: 60, max: 5 },
+      sendMagicLink: async ({ email, url }) => { await sendMagicLinkEmail(email, url); },
+    }),
+    passkey({ rpID, rpName: "SnowRealm Habitat" }),
+  ],
+});

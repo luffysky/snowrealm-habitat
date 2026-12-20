@@ -1,2 +1,2 @@
-import { AccountClient } from "@/components/Personal";
-export default function Page() { return <AccountClient />; }
+import { MemberAccount } from "@/components/Member";
+export default function Page() { return <MemberAccount />; }
