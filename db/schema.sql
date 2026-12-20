@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS habitat_gifts (
   status TEXT NOT NULL DEFAULT 'active', -- active | claimed | revoked
   claimed_at TIMESTAMPTZ,
   cloud_key TEXT, -- R2 密文位置（模式 C），伺服器不存明文媒體
-  expires_at TIMESTAMPTZ, -- 密文到期自動刪除（預設 30 天，可設定）
+  expires_at TIMESTAMPTZ, -- 不自動刪除，長期保留至寄件人撤銷
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS habitat_intents (
@@ -16,4 +16,23 @@ CREATE TABLE IF NOT EXISTS habitat_intents (
   product_slug TEXT NOT NULL,
   contact TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 會員系統（Better Auth 的 user/session/account/verification/passkey 表
+-- 由 `npx @better-auth/cli migrate` 依 DATABASE_URL 建立，見 docs/MEMBER-SETUP.md）
+CREATE TABLE IF NOT EXISTS habitat_consents (
+  id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL, policy_version TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'zh-TW', agreed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS habitat_sync (
+  user_id TEXT PRIMARY KEY, ciphertext TEXT NOT NULL, -- 使用者端加密後內容，伺服器不看明文
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS habitat_audit (
+  id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL, action TEXT NOT NULL,
+  at TIMESTAMPTZ NOT NULL DEFAULT now() -- 只記動作，不含祝福/媒體明文
+);
+CREATE TABLE IF NOT EXISTS habitat_deletion_requests (
+  id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL, scope TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

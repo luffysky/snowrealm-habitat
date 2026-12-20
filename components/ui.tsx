@@ -59,6 +59,13 @@ export function Footer() {
           <span>SnowRealm Gifts</span>
           <span>實體 × 數位禮物</span>
         </div>
+        <div>
+          <strong>政策與權利</strong>
+          <Link href="/privacy">隱私政策</Link>
+          <Link href="/terms">服務條款</Link>
+          <Link href="/cookies">Cookie 說明</Link>
+          <Link href="/copyright">版權與檢舉</Link>
+        </div>
       </div>
       <p className="footer-note">© 2026 SnowRealm 造界所 · 聖誕首發免費領取中，精品款價格確認中，不會在未告知下收費。</p>
     </footer>
