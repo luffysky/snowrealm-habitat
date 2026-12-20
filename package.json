@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "preview": "python3 -m http.server 8000",
+    "preview": "npm run build && python3 -m http.server 8000 --directory dist",
     "build": "node scripts/build.mjs"
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "pixi.js": "8.6.6"
   }
 }
