@@ -2,7 +2,8 @@
 // 本機媒體庫：圖片/影片 Blob 存瀏覽器 IndexedDB，不出裝置、不上傳伺服器。
 // 清除瀏覽器網站資料會一併刪除；換裝置不同步；雲端同步為未來 opt-in 功能。
 export interface MediaItem {
-  id: string; name: string; kind: "image" | "video";
+  id: string; name: string; kind: "image" | "video" | "audio";
+  category?: string;
   mime: string; size: number; createdAt: string;
   poster?: string | null; duration?: number;
   blob: Blob;
@@ -101,7 +102,8 @@ export function compressImage(file: Blob, maxEdge = 1080): Promise<{ dataUrl: st
 export async function addMediaFile(file: File): Promise<MediaItem> {
   const isVideo = file.type.startsWith("video/");
   const isImage = file.type.startsWith("image/");
-  if (!isVideo && !isImage) throw new Error("只支援圖片（JPG/PNG/WebP）與影片（MP4/WebM/MOV，依瀏覽器解碼能力）。");
+  const isAudio = file.type.startsWith("audio/");
+  if (!isVideo && !isImage && !isAudio) throw new Error("只支援圖片、影片與音樂（MP3/WAV/M4A/OGG）。");
   const est = await storageEstimate().catch(() => ({ usage: 0, quota: 0 }));
   if (est.quota > 0 && est.usage + file.size > est.quota) {
     throw new Error(`瀏覽器儲存空間不足：已用 ${formatBytes(est.usage)} / 配額 ${formatBytes(est.quota)}，此檔案 ${formatBytes(file.size)} 放不下。請刪除本機媒體庫舊檔案或清除網站資料後再試。`);
@@ -111,7 +113,7 @@ export async function addMediaFile(file: File): Promise<MediaItem> {
   }
   const item: MediaItem = {
     id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
-    name: file.name, kind: isVideo ? "video" : "image",
+    name: file.name, kind: isVideo ? "video" : isAudio ? "audio" : "image",
     mime: file.type, size: file.size, createdAt: new Date().toISOString(),
     poster: null, blob: file,
   };

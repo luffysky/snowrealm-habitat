@@ -4,6 +4,7 @@ import { LangProvider } from "@/lib/i18n";
 import { Nav, Footer } from "@/components/ui";
 import Pwa from "@/components/Pwa";
 import LiffInit from "@/components/LiffInit";
+import GlobalPlayer from "@/components/MusicPlayer";
 
 export const metadata: Metadata = {
   title: "SnowRealm Habitat 萬物寄居所｜送給重要的人一個世界",
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Nav />
           <main>{children}</main>
           <Footer />
+          <GlobalPlayer />
           <Pwa />
           <LiffInit />
         </LangProvider>

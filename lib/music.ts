@@ -3,7 +3,7 @@
 // O Christmas Tree（傳統）、Deck the Halls（傳統）皆為公有領域旋律，本站自製音樂盒編曲；
 // 「冬夜音樂盒」為本站原創旋律。授權：可隨賀卡免費贈送與匯出。
 export interface MusicTrack {
-  id: string; name: string; source: string;
+  id: string; name: string; source: string; category?: string;
   tempo: number; // 每拍秒數
   notes: [number, number][]; // [MIDI, 拍數]，0=休止
   bass: [number, number][];
@@ -62,6 +62,15 @@ musicTracks.push(
   },
 );
 
+const categoryMap:Record<string,string>={"music-box":"音樂盒","jingle-bells":"節日歌曲","we-wish-you":"節日歌曲","o-christmas-tree":"節日歌曲","deck-the-halls":"節日歌曲","cny-gongxi":"節日歌曲","cny-spring":"節日歌曲"};
+musicTracks.forEach(t=>t.category=categoryMap[t.id]||"抒情");
+musicTracks.push(
+ {id:"pop-sunshine",name:"陽光流行",source:"本站原創流行風格旋律與編曲",category:"流行歌風格",tempo:.4,notes:n("72:1 76:1 79:1 76:1 81:1 79:1 76:1 74:1 72:1 76:1 79:1 84:1 81:2 79:2"),bass:n("48:2 55:2 53:2 55:2 48:2 55:2 53:2 55:2")},
+ {id:"lyrical-rain",name:"雨後抒情",source:"本站原創抒情旋律與編曲",category:"抒情",tempo:.66,notes:n("69:2 72:1 76:2 74:1 72:2 69:2 67:2 69:1 72:2 71:3"),bass:n("45:3 52:3 53:3 52:3")},
+ {id:"piano-morning",name:"晨光鋼琴",source:"本站原創鋼琴風格旋律與編曲",category:"鋼琴",tempo:.52,notes:n("72:1 74:1 76:1 79:1 76:1 74:1 72:2 74:1 76:1 79:1 81:1 79:2 76:2"),bass:n("48:2 55:2 53:2 55:2 48:2 55:2 53:2 55:2")},
+ {id:"light-breeze",name:"輕快微風",source:"本站原創輕快旋律與編曲",category:"輕快",tempo:.38,notes:n("79:1 81:1 84:1 81:1 79:1 76:1 79:2 81:1 79:1 76:1 74:1 72:2 0:1"),bass:n("48:1 55:1 53:1 55:1 48:1 55:1 53:1 55:1")},
+ {id:"birthday-song",name:"生日快樂（公版）",source:"公有領域旋律，本站自製編曲",category:"節日歌曲",tempo:.5,notes:n("67:.75 67:.25 69:1 67:1 72:1 71:2 67:.75 67:.25 69:1 67:1 74:1 72:2 67:.75 67:.25 79:1 76:1 72:1 71:1 69:2 77:.75 77:.25 76:1 72:1 74:1 72:2"),bass:n("48:3 55:3 48:3 55:3 53:3 48:3 55:3 48:3")});
+export const musicCategories=["全部","節日歌曲","流行歌風格","抒情","輕快","鋼琴","音樂盒","我的上傳"];
 export const getTrack = (id?: string) => musicTracks.find((t) => t.id === id) ?? musicTracks[0];
 
 const freq = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);

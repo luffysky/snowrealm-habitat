@@ -30,19 +30,19 @@ export default function ArRedPacket() {
     (async () => {
       try {
         const canvas = document.createElement("canvas");
-        canvas.width = 1080; canvas.height = 1500;
+        canvas.width = 1080; canvas.height = 1750;
         const ctx = canvas.getContext("2d")!;
-        ctx.fillStyle = "#faf5ea"; ctx.fillRect(0, 0, 1080, 1500);
+        ctx.fillStyle = "#faf5ea"; ctx.fillRect(0, 0, 1080, 1750);
         const img = new Image();
         img.src = "/assets/card-red-envelope-world.webp";
         await img.decode();
-        ctx.drawImage(img, 90, 60, 900, 900 * 1536 / 1152 > 1100 ? 1100 : 900 * 1536 / 1152);
+        ctx.drawImage(img, 90, 60, 900, 1200); // 保持原圖 3:4 比例，與 .mind target 幾何一致
         const QRCode = (await import("qrcode" as any)).default;
         const qr = await QRCode.toDataURL(`${window.location.origin}/ar/red-packet`, { width: 260, margin: 1 });
         const qrImg = new Image(); qrImg.src = qr; await qrImg.decode();
-        ctx.drawImage(qrImg, 410, 1180, 260, 260);
+        ctx.drawImage(qrImg, 410, 1400, 260, 260);
         ctx.fillStyle = "#24443a"; ctx.font = "700 40px 'Noto Serif TC',serif"; ctx.textAlign = "center";
-        ctx.fillText("掃 QR 開 AR 紅包，對準上方紅包圖案", 540, 1150);
+        ctx.fillText("掃 QR 開 AR 紅包，對準上方紅包圖案", 540, 1360);
         setMarkerUrl(canvas.toDataURL("image/png"));
       } catch { /* marker 產生失敗時仍可 2D 體驗 */ }
     })();
