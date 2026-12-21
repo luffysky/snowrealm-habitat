@@ -2,11 +2,13 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { STAGE_LABELS, INQUIRY_STAGES } from "@/lib/admin-roles";
+import { CHANNELS, CHANNEL_LABELS, CURRENCIES, csvToEntries } from "@/lib/revenue";
 
 type Any = Record<string, any>;
 const TABS = [
   ["dashboard", "儀表板"], ["crm", "CRM 客戶"], ["inquiries", "企業管道"],
-  ["users", "使用者"], ["orders", "訂單／兌換"], ["erp", "ERP 商品庫存"],
+  ["users", "使用者"], ["orders", "訂單／兌換"], ["revenue", "外部收入"],
+  ["erp", "ERP 商品庫存"],
   ["reports", "檢舉處理"], ["audit", "稽核紀錄"],
 ] as const;
 
@@ -16,6 +18,9 @@ export default function Admin() {
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
+  const [csv, setCsv] = useState<Any | null>(null);
+  const [csvChannel, setCsvChannel] = useState("etsy");
+  const [csvCurrency, setCsvCurrency] = useState("USD");
 
   const load = useCallback(async (view: string) => {
     setErr("");
@@ -195,6 +200,93 @@ export default function Admin() {
             <tbody>{data.orders.map((o: Any) => (
               <tr key={o.id}><td>{o.email}</td><td>{o.item}</td><td>NT${o.amount}</td>
                 <td>{o.status} · {o.source}</td></tr>))}</tbody></table></div>
+        </>
+      )}
+
+      {tab === "revenue" && data?.entries && (
+        <>
+          <p className="notice">別的地方賣的收入三種寫法：手動記帳、CSV 匯入、Webhook 自動。
+            Webhook 狀態：Gumroad {data.webhooks?.gumroad ? "已啟用" : "未啟用（設 GUMROAD_WEBHOOK_SECRET）"} ·
+            Payhip {data.webhooks?.payhip ? "已啟用" : "未啟用（設 PAYHIP_WEBHOOK_SECRET）"} ·
+            Etsy API {data.webhooks?.etsy ? "已設 key（待 OAuth）" : "未啟用（設 ETSY_API_KEY，先用 CSV）"}。
+            Webhook 網址：/api/webhooks/gumroad?secret=你的secret（Payhip 同理）。</p>
+          <h2>營收報表（分通路／幣別）</h2>
+          {(data.summary ?? []).length === 0 ? <p>尚無外部收入紀錄。</p> : (
+            <div className="admin-scroll"><table className="admin-table"><thead>
+              <tr><th>通路</th><th>幣別</th><th>筆數</th><th>總額</th><th>手續費</th><th>淨額</th></tr></thead>
+              <tbody>{data.summary.map((s: Any) => (
+                <tr key={`${s.channel}${s.currency}`}><td>{CHANNEL_LABELS[s.channel] ?? s.channel}</td>
+                  <td>{s.currency}</td><td>{s.count}</td><td>{s.gross}</td><td>{s.fee}</td>
+                  <td><strong>{s.net}</strong></td></tr>))}</tbody></table></div>)}
+          <h2>兌換碼批次對帳</h2>
+          <p>{(data.reconcile ?? []).map((r: Any) =>
+            `${r.batch || "（無批次名）"}/${r.tier}：已兌換 ${r.redeemed}/${r.total}` +
+            (r.channel ? ` · ${CHANNEL_LABELS[r.channel]} 入帳 ${r.bookedEntries} 筆` : " · 批次名未含通路")).join(" · ")
+            || "尚無兌換碼批次（批次名建議含通路，如 etsy-2026-12）"}</p>
+          {isAdmin && <>
+            <h2>手動記帳</h2>
+            <form className="studio-form" onSubmit={(e) => {
+              e.preventDefault(); const f = new FormData(e.currentTarget);
+              act({ action: "revenue-add", entry: {
+                channel: f.get("channel"), gross: Number(f.get("gross")), fee: Number(f.get("fee") || 0),
+                currency: f.get("currency"), occurredAt: f.get("date"), item: f.get("item"),
+                externalId: f.get("externalId"), note: f.get("note") } });
+            }}>
+              <span className="copy-row">
+                <select name="channel">{CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABELS[c]}</option>)}</select>
+                <input name="gross" type="number" step="0.01" placeholder="金額" required />
+                <input name="fee" type="number" step="0.01" placeholder="手續費" />
+                <select name="currency">{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+                <input name="date" type="date" required />
+              </span>
+              <span className="copy-row">
+                <input name="item" placeholder="商品" /><input name="externalId" placeholder="外部訂單號（去重用）" />
+                <input name="note" placeholder="備註" />
+                <button className="btn gold small" type="submit">記帳</button>
+              </span>
+            </form>
+            <h2>CSV 匯入</h2>
+            <p className="privacy-note">從 Etsy／Gumroad／蝦皮等後台下載銷售 CSV，欄位自動對應，
+              先預覽再匯入；重複匯入會去重，錯誤列會列出不入帳。</p>
+            <span className="copy-row">
+              <select value={csvChannel} onChange={(e) => setCsvChannel(e.target.value)}>
+                {CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABELS[c]}</option>)}</select>
+              <select value={csvCurrency} onChange={(e) => setCsvCurrency(e.target.value)}>
+                {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+              <input type="file" accept=".csv,text/csv" onChange={async (e) => {
+                const file = e.target.files?.[0]; if (!file) return;
+                const text = await file.text();
+                setCsv(csvToEntries(text, { channel: csvChannel, currency: csvCurrency }));
+              }} />
+            </span>
+            {csv && <>
+              <p>對應欄位：{Object.entries(csv.mapping).map(([k, v]) => `${k}=${csv.headers[v as number]}`).join(" · ") || "未對應到"}</p>
+              <p>可匯入 {csv.entries.length} 筆，錯誤 {csv.errors.length} 列。
+                {csv.errors.slice(0, 5).map((x: Any) => `第${x.row}列：${x.errors.join("、")}`).join("；")}</p>
+              <div className="admin-scroll"><table className="admin-table"><thead>
+                <tr><th>日期</th><th>商品</th><th>金額</th><th>手續費</th><th>淨額</th></tr></thead>
+                <tbody>{csv.entries.slice(0, 20).map((x: Any, i: number) => (
+                  <tr key={i}><td>{x.occurredAt}</td><td>{x.item}</td><td>{x.gross}</td>
+                    <td>{x.fee}</td><td>{x.net}</td></tr>))}</tbody></table></div>
+              <button className="btn gold small" disabled={!csv.entries.length} onClick={async () => {
+                const d = await act({ action: "revenue-csv-import", entries: csv.entries });
+                if (d?.ok) { setMsg(`匯入完成：新增 ${d.inserted} 筆、重複略過 ${d.duplicated} 筆、錯誤 ${d.errors?.length ?? 0} 列。`); setCsv(null); }
+              }}>確認匯入 {csv.entries.length} 筆</button>
+            </>}
+          </>}
+          <h2>收入明細</h2>
+          <div className="admin-scroll"><table className="admin-table"><thead>
+            <tr><th>日期</th><th>通路</th><th>商品</th><th>淨額</th><th>來源</th><th>操作</th></tr></thead>
+            <tbody>{data.entries.map((x: Any) => (
+              <tr key={x.id}><td>{String(x.occurred_at).slice(0, 10)}</td>
+                <td>{CHANNEL_LABELS[x.channel] ?? x.channel}</td><td>{x.item}<br /><small>{x.note}</small></td>
+                <td>{x.currency} {x.net}<br /><small>總 {x.gross} 費 {x.fee}</small></td>
+                <td>{x.source}{x.status === "refunded" ? " · 退款" : ""}</td>
+                <td>{isAdmin && x.status !== "refunded" && (
+                  <button className="btn small ghost" onClick={() => {
+                    if (confirm("建立退款沖銷紀錄？原紀錄保留，新增一筆負額。"))
+                      act({ action: "revenue-refund", id: x.id, target: `${x.channel}:${x.id}` });
+                  }}>退款沖銷</button>)}</td></tr>))}</tbody></table></div>
         </>
       )}
 

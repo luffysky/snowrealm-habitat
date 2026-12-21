@@ -39,6 +39,15 @@ export async function ensureAdminSchema(sql: Sql) {
         id BIGSERIAL PRIMARY KEY, source TEXT NOT NULL DEFAULT 'manual', email TEXT NOT NULL DEFAULT '',
         item TEXT NOT NULL DEFAULT '', amount INT NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+      await sql`CREATE TABLE IF NOT EXISTS habitat_revenue_entries (
+        id BIGSERIAL PRIMARY KEY, channel TEXT NOT NULL DEFAULT 'other',
+        external_id TEXT NOT NULL DEFAULT '', dedupe_key TEXT NOT NULL UNIQUE,
+        gross NUMERIC NOT NULL DEFAULT 0, fee NUMERIC NOT NULL DEFAULT 0,
+        net NUMERIC NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT 'TWD',
+        occurred_at DATE NOT NULL, item TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'manual',
+        status TEXT NOT NULL DEFAULT 'paid', refund_of BIGINT,
+        created_by TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
       await sql`CREATE TABLE IF NOT EXISTS habitat_reports (
         id BIGSERIAL PRIMARY KEY, gift_id TEXT NOT NULL, reason TEXT NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;

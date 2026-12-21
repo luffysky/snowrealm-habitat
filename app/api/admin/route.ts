@@ -8,6 +8,7 @@ import { pricing } from "@/lib/pricing";
 import { products } from "@/lib/products";
 import { makeCode } from "@/lib/redeem.mjs";
 import { sendEmail, emailOk } from "@/lib/notify";
+import { normalizeEntry, dedupeKey, summarize, CHANNEL_LABELS } from "@/lib/revenue";
 
 // 管理後台 CRM+ERP。權限：env 白名單 ADMIN_EMAILS/SUPPORT_EMAILS/READONLY_EMAILS。
 // 未設定 = 誠實停用；非白名單 = 403。隱私紅線：只回聚合與營運資料，
@@ -103,6 +104,28 @@ export async function GET(req: NextRequest) {
     const revenue = await sql`SELECT COALESCE(sum(amount),0)::int AS total, count(*)::int AS n
       FROM habitat_orders WHERE status='paid'`.catch(() => [{ total: 0, n: 0 }]);
     return NextResponse.json({ ok: true, role: a.role, orders, redeem, revenue: revenue[0], paymentEnabled: pricing.paymentEnabled });
+  }
+  if (view === "revenue") {
+    const entries = await sql`SELECT id, channel, external_id, gross::float AS gross, fee::float AS fee,
+        net::float AS net, currency, occurred_at::text AS occurred_at, item, note, source, status, refund_of, created_by
+      FROM habitat_revenue_entries ORDER BY occurred_at DESC, id DESC LIMIT 500`.catch(() => []);
+    // 與兌換碼批次對帳：批次名含通路關鍵字（如 etsy-2026-12）比對已兌換數 vs 該通路入帳筆數
+    const batches = await sql`SELECT batch, tier, count(*)::int AS total, count(redeemed_at)::int AS redeemed
+      FROM habitat_redeem_codes GROUP BY batch, tier ORDER BY batch`.catch(() => []);
+    const reconcile = batches.map((b: Record<string, unknown>) => {
+      const name = String(b.batch ?? "").toLowerCase();
+      const channel = Object.keys(CHANNEL_LABELS).find((c) => name.includes(c)) ?? "";
+      const booked = channel ? entries.filter((e: Record<string, unknown>) => e.channel === channel).length : 0;
+      return { ...b, channel, bookedEntries: booked };
+    });
+    return NextResponse.json({
+      ok: true, role: a.role, entries, summary: summarize(entries), reconcile,
+      webhooks: {
+        gumroad: Boolean(cleanEnv("GUMROAD_WEBHOOK_SECRET")),
+        payhip: Boolean(cleanEnv("PAYHIP_WEBHOOK_SECRET")),
+        etsy: Boolean(cleanEnv("ETSY_API_KEY")),
+      },
+    });
   }
   if (view === "erp") {
     const blind = await sql`SELECT * FROM habitat_blind_prizes ORDER BY id`.catch(() => []);
@@ -240,6 +263,47 @@ export async function POST(req: NextRequest) {
           ${String(body.item ?? "").slice(0, 120)}, ${Math.max(0, Number(body.amount) || 0)},
           ${["pending", "paid", "cancelled"].includes(body.status) ? body.status : "pending"})`;
       return done();
+    }
+    case "revenue-add":
+    case "revenue-csv-import": {
+      const list = action === "revenue-add" ? [body.entry ?? body] : (Array.isArray(body.entries) ? body.entries.slice(0, 1000) : []);
+      let inserted = 0, duplicated = 0; const errors: unknown[] = [];
+      for (const [i, raw] of list.entries()) {
+        const { ok, errors: errs, entry } = normalizeEntry(raw);
+        if (!ok) { errors.push({ row: i + 1, errors: errs }); continue; }
+        const key = dedupeKey(entry, action === "revenue-add" ? `manual:${Date.now()}:${i}` : "csv");
+        const r = await sql`INSERT INTO habitat_revenue_entries
+            (channel, external_id, dedupe_key, gross, fee, net, currency, occurred_at, item, note, source, status, created_by)
+            VALUES (${entry.channel}, ${entry.externalId}, ${key}, ${entry.gross}, ${entry.fee}, ${entry.net},
+              ${entry.currency}, ${entry.occurredAt}, ${entry.item}, ${entry.note},
+              ${action === "revenue-add" ? "manual" : "csv"}, ${entry.status}, ${a.email})
+            ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`.catch(() => []);
+        if (r.length) inserted++; else duplicated++;
+      }
+      return done({ inserted, duplicated, errors });
+    }
+    case "revenue-refund": {
+      const rows = await sql`SELECT * FROM habitat_revenue_entries WHERE id=${Number(body.id)}`.catch(() => []);
+      const orig = rows[0];
+      if (!orig) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+      const gross = -Math.abs(Number(orig.gross));
+      const fee = Math.abs(Number(orig.fee));
+      const r = await sql`INSERT INTO habitat_revenue_entries
+          (channel, external_id, dedupe_key, gross, fee, net, currency, occurred_at, item, note, source, status, refund_of, created_by)
+          VALUES (${orig.channel}, ${orig.external_id}, ${`refund:${orig.id}`}, ${gross}, ${fee},
+            ${gross + fee}, ${orig.currency}, CURRENT_DATE, ${orig.item},
+            ${String(body.note ?? "退款沖銷").slice(0, 300)}, 'manual', 'refunded', ${orig.id}, ${a.email})
+          ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`.catch(() => []);
+      if (!r.length) return NextResponse.json({ ok: false, error: "already_refunded" }, { status: 409 });
+      return done({ refundId: r[0].id });
+    }
+    case "etsy-sync": {
+      if (!cleanEnv("ETSY_API_KEY")) {
+        return NextResponse.json({ ok: false, error: "etsy_not_configured",
+          message: "Etsy API 尚未啟用（ETSY_API_KEY 未設定），先用 CSV 匯入或手動記帳。" }, { status: 503 });
+      }
+      return NextResponse.json({ ok: false, error: "etsy_oauth_required",
+        message: "Etsy 需 OAuth 授權店鋪後才能同步，骨架已備，授權流程待接。" }, { status: 501 });
     }
     default:
       return NextResponse.json({ ok: false, error: "unknown_action" }, { status: 400 });
