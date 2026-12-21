@@ -28,7 +28,7 @@ const demoData: ExperienceData = {
 };
 
 export default function Experience({
-  product, data = demoData, giftId, autoOpen = false, design, interactiveStickers, onStickerMove, selectedSticker, onSelectSticker, previewMode,
+  product, data = demoData, giftId, autoOpen = false, design, interactiveStickers, onStickerMove, selectedSticker, onSelectSticker, previewMode, hideCollect,
 }: {
   product: Product;
   data?: ExperienceData;
@@ -36,6 +36,7 @@ export default function Experience({
   autoOpen?: boolean;
   design?: CardDesign;
   previewMode?: boolean;
+  hideCollect?: boolean; // 寄件人預覽：收藏權益只給收件人
   interactiveStickers?: boolean;
   onStickerMove?: (uid: string, x: number, y: number) => void;
   selectedSticker?: string | null;
@@ -52,15 +53,16 @@ export default function Experience({
         onDone={() => setInteractionsDone(true)} />
     );
   }
-  if (product.kind === "static") return <StaticCard product={product} data={data} giftId={giftId} design={d}
+  if (product.kind === "static") return <StaticCard product={product} data={data} giftId={giftId} design={d} hideCollect={hideCollect}
     interactiveStickers={interactiveStickers} onStickerMove={onStickerMove} selectedSticker={selectedSticker} onSelectSticker={onSelectSticker} />;
-  if (product.kind === "dynamic") return <DynamicCard product={product} data={data} giftId={giftId} autoOpen={autoOpen} design={d}
+  if (product.kind === "dynamic") return <DynamicCard product={product} data={data} giftId={giftId} autoOpen={autoOpen} design={d} hideCollect={hideCollect}
     interactiveStickers={interactiveStickers} onStickerMove={onStickerMove} selectedSticker={selectedSticker} onSelectSticker={onSelectSticker} />;
-  return <CabinWorld product={product} data={data} giftId={giftId} design={d} />;
+  return <CabinWorld product={product} data={data} giftId={giftId} design={d} hideCollect={hideCollect} />;
 }
 
 type DesignProps = {
   design: CardDesign;
+  hideCollect?: boolean;
   interactiveStickers?: boolean;
   onStickerMove?: (uid: string, x: number, y: number) => void;
   selectedSticker?: string | null;
@@ -138,7 +140,7 @@ function StaticCard({ product, data, giftId, design, ...dp }: { product: Product
       </div>
       <div className="experience-actions">
         <button className="btn" onClick={() => downloadPng(product, data)}><Download size={17} /> 下載 PNG 賀卡</button>
-        <CollectButton product={product} data={data} giftId={giftId} design={design} />
+        {!dp.hideCollect && <CollectButton product={product} data={data} giftId={giftId} design={design} />}
       </div>
       <ExportPanel product={product} data={data} design={design} />
     </div>
@@ -184,7 +186,7 @@ function DynamicCard({ product, data, giftId, autoOpen, design, ...dp }: { produ
           {playing ? <VolumeX size={17} /> : <Music size={17} />} {playing ? "關閉音樂" : "播放音樂"}
         </button>
         {opened && <button className="btn" onClick={() => downloadPng(product, data)}><Download size={17} /> 下載 PNG</button>}
-        {opened && <CollectButton product={product} data={data} giftId={giftId} design={design} />}
+        {opened && !dp.hideCollect && <CollectButton product={product} data={data} giftId={giftId} design={design} />}
       </div>
       <ExportPanel product={product} data={data} design={design} />
     </div>
@@ -197,7 +199,7 @@ const giftBlessings = [
   "第三個禮物盒：願明年的你，比今年更喜歡自己的生活。",
 ];
 
-function CabinWorld({ product, data, giftId, design }: { product: Product; data: ExperienceData; giftId?: string; design: CardDesign }) {
+function CabinWorld({ product, data, giftId, design, hideCollect }: { product: Product; data: ExperienceData; giftId?: string; design: CardDesign; hideCollect?: boolean }) {
   const [lit, setLit] = useState(false);
   const [openedGifts, setOpenedGifts] = useState<number[]>([]);
   const [note, setNote] = useState("歡迎來到聖誕夜的小屋。點亮聖誕樹，打開禮物盒，讀一封信。");
@@ -259,7 +261,7 @@ function CabinWorld({ product, data, giftId, design }: { product: Product; data:
       <div className="experience-actions">
         <button className="btn ghost" onClick={toggle}>{playing ? <VolumeX size={17} /> : <Music size={17} />} {playing ? "關閉音樂" : "播放音樂"}</button>
         <button className="btn ghost" onClick={reset}><RotateCcw size={17} /> 重新體驗</button>
-        <CollectButton product={product} data={data} giftId={giftId} design={design} />
+        {!hideCollect && <CollectButton product={product} data={data} giftId={giftId} design={design} />}
       </div>
       <ExportPanel product={product} data={data} design={design} />
     </div>

@@ -22,6 +22,9 @@ import {
 } from "@/lib/design";
 import { mediaGet, formatBytes } from "@/lib/media-library";
 import { cloudStatus, uploadCloudGift, revokeCloudGift, type CloudStatus } from "@/lib/cloud-client";
+import { defaultClaimMode, type ClaimMode } from "@/lib/claim-binding";
+import { hasPaidEntitlement } from "@/lib/bind-token";
+import { pricing } from "@/lib/pricing";
 
 type Mode = "local" | "embed" | "cloud";
 
@@ -35,8 +38,10 @@ export default function Studio({ product }: { product: Product }) {
   const [consent, setConsent] = useState(false);
   const [cloud, setCloud] = useState<CloudStatus>({ configured: false });
   const [created, setCreated] = useState<{
-    link: string; code: string; giftId: string; ownerToken: string; cloud: boolean; mode: Mode;
+    link: string; code: string; giftId: string; ownerToken: string; cloud: boolean; mode: Mode; claimMode: ClaimMode;
   } | null>(null);
+  const [claimMode, setClaimMode] = useState<ClaimMode>("shareable");
+  const [claimModeTouched, setClaimModeTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [blessingCat, setBlessingCat] = useState(blessingCategories[0].id);
   const musicPreview = useMusicBox(design.music);
@@ -64,6 +69,16 @@ export default function Studio({ product }: { product: Product }) {
     }, 400);
     return () => clearTimeout(id);
   }, [recipient, sender, message, design, draftKey]);
+
+  useEffect(() => {
+    if (claimModeTouched) return;
+    setClaimMode(defaultClaimMode({
+      kind: product.kind,
+      hasInteractions: (design.interactions?.steps.length ?? 0) > 0,
+      paymentEnabled: pricing.paymentEnabled,
+      hasPaidEntitlement: hasPaidEntitlement(),
+    }));
+  }, [product.kind, design.interactions, claimModeTouched]);
 
   const data = {
     recipient: recipient.trim() || "重要的人",
@@ -120,13 +135,13 @@ export default function Studio({ product }: { product: Product }) {
           createdAt: new Date().toISOString(),
         }));
         await uploadCloudGift({
-          giftId, productSlug: product.slug, code, ownerToken, claimCodeHash, bundle,
+          giftId, productSlug: product.slug, code, ownerToken, claimCodeHash, bundle, claimMode,
           onProgress: (pct, eta) => setError(`加密密文上傳中 ${pct}%${eta !== null && eta > 2 ? `，預估還要 ${eta} 秒` : ""}…`),
         });
         setError("");
         const link = `${window.location.origin}/gift/${giftId}#cloud=1${design.unlockAt ? `&unlock=${encodeURIComponent(design.unlockAt)}` : ""}`;
-        setCreated({ link, code, giftId, ownerToken, cloud: true, mode });
-        addSent({ giftId, code, ownerToken, productSlug: product.slug, recipient, sender, createdAt: new Date().toISOString() });
+        setCreated({ link, code, giftId, ownerToken, cloud: true, mode, claimMode });
+        addSent({ giftId, code, ownerToken, productSlug: product.slug, recipient, sender, createdAt: new Date().toISOString(), claimMode });
       } else {
         // 模式 B：加密 payload 內嵌（影片只放封面幀，收件人看到封面＋特效貼紙文字）
         const embedDesign: CardDesign = design.background.type === "video"
@@ -140,12 +155,12 @@ export default function Studio({ product }: { product: Product }) {
         try {
           const res = await fetch("/api/gifts", {
             method: "POST", headers: { "content-type": "application/json" },
-            body: JSON.stringify({ action: "register", giftId, productSlug: product.slug, claimCodeHash, ownerToken }),
+            body: JSON.stringify({ action: "register", giftId, productSlug: product.slug, claimCodeHash, ownerToken, claimMode }),
           });
           cloudRegistered = Boolean((await res.json().catch(() => ({}))).stored);
         } catch { cloudRegistered = false; }
-        setCreated({ link, code, giftId, ownerToken, cloud: cloudRegistered, mode });
-        addSent({ giftId, code, ownerToken, productSlug: product.slug, recipient, sender, createdAt: new Date().toISOString() });
+        setCreated({ link, code, giftId, ownerToken, cloud: cloudRegistered, mode, claimMode });
+        addSent({ giftId, code, ownerToken, productSlug: product.slug, recipient, sender, createdAt: new Date().toISOString(), claimMode });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "建立禮物時發生問題，請再試一次。");
@@ -235,6 +250,27 @@ export default function Studio({ product }: { product: Product }) {
           occasion={product.occasion === "過年限定" ? "new-year" : "christmas"} />
 
         <fieldset className="mode-box">
+          <legend>領取方式（轉發防護）</legend>
+          <label className={claimMode === "exclusive" ? "mode-option active" : "mode-option"}>
+            <input type="radio" name="claimMode" checked={claimMode === "exclusive"}
+              onChange={() => { setClaimMode("exclusive"); setClaimModeTouched(true); }} />
+            <span><ShieldCheck size={16} /> <strong>專屬一人</strong>
+              <small>付費卡預設。第一次解鎖的人綁定這份禮物，別人拿到連結加領取碼也開不了；
+                你自己預覽不消耗綁定。對方換手機時，你可在「我送出的禮物」重置綁定。</small></span>
+          </label>
+          <label className={claimMode === "shareable" ? "mode-option active" : "mode-option"}>
+            <input type="radio" name="claimMode" checked={claimMode === "shareable"}
+              onChange={() => { setClaimMode("shareable"); setClaimModeTouched(true); }} />
+            <span><Send size={16} /> <strong>可轉發分享</strong>
+              <small>免費卡預設。拿到連結與領取碼的人都能開啟，適合廣傳祝福。
+                {pricing.launchFree && !pricing.paymentEnabled
+                  ? "目前聖誕首發免費體驗、尚未收費，所以預設可轉發；想專屬一人可手動切換，正式收費後付費卡自動預設專屬。"
+                  : ""}</small></span>
+          </label>
+          <small className="privacy-note">老實說：截圖、錄影擋不住，任何數位卡都一樣；專屬綁定擋的是連結轉發。</small>
+        </fieldset>
+
+        <fieldset className="mode-box">
           <legend>贈送方式（媒體怎麼到收件人手上）</legend>
           <label className={mode === "local" ? "mode-option active" : "mode-option"}>
             <input type="radio" name="mode" checked={mode === "local"} onChange={() => setMode("local")} />
@@ -302,6 +338,15 @@ export default function Studio({ product }: { product: Product }) {
             )}
             <ScheduleGift giftId={created.giftId} link={created.link} senderName={sender} />
             <QrShare link={created.link} productName={product.name} recipient={recipient} image={product.image} theme={product.occasion === "過年限定" ? "new-year" : "christmas"} />
+            <p className="privacy-note">
+              {created.claimMode === "exclusive"
+                ? "領取方式：專屬一人。第一次解鎖的收件人綁定，轉發給別人也開不了。"
+                : "領取方式：可轉發分享。拿到連結與領取碼的人都能開啟。"}
+            </p>
+            <button type="button" className="btn ghost small" onClick={() =>
+              copy(`${created.link}&owner=${created.ownerToken}`, "preview")}>
+              {copied === "preview" ? "已複製預覽連結" : "複製寄件人預覽連結（不要傳給別人，預覽不消耗綁定）"}
+            </button>
             <p className="privacy-note">
               {created.mode === "cloud"
                 ? "加密雲端傳送：伺服器只存密文，長期保留直到你撤銷刪除。"

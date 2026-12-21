@@ -106,6 +106,18 @@ export function SentGifts() {
     } catch { setNote("讀取回覆失敗，請稍後再試。"); }
   };
 
+  const resetBinding = async (g: SentGift) => {
+    setNote("");
+    const res = await fetch("/api/gifts", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "reset-binding", giftId: g.giftId, ownerToken: g.ownerToken }),
+    }).catch(() => null);
+    const ok = res ? Boolean((await res.json().catch(() => ({}))).reset) : false;
+    setNote(ok
+      ? `已重置「給 ${g.recipient}」的領取綁定：下一個用領取碼解鎖的人會重新綁定。`
+      : "重置失敗：這份禮物可能未登記雲端或已撤銷。");
+  };
+
   const act = async (g: SentGift, replyId: number, action: "delete" | "report") => {
     await fetch("/api/replies", {
       method: "POST", headers: { "content-type": "application/json" },
@@ -124,12 +136,18 @@ export function SentGifts() {
         {sent.map((g) => (
           <article key={g.giftId} className="feature-card">
             <h3>{getProduct(g.productSlug)?.name ?? g.productSlug} · 給 {g.recipient}</h3>
-            <small>{new Date(g.createdAt).toLocaleString("zh-TW")}</small>
+            <small>{new Date(g.createdAt).toLocaleString("zh-TW")}
+              {g.claimMode === "exclusive" ? " · 專屬一人" : g.claimMode === "shareable" ? " · 可轉發" : ""}</small>
             <p>{opened[g.giftId]
               ? <span className="opened-badge">已開啟 · {new Date(opened[g.giftId] as string).toLocaleString("zh-TW")}</span>
               : <span className="unopened-badge">尚未開啟</span>}</p>
             <div className="preset-row">
               <button type="button" className="btn ghost small" onClick={() => loadReplies(g)}>查看回覆</button>
+              {g.claimMode === "exclusive" && (
+                <button type="button" className="btn ghost small" onClick={() => resetBinding(g)}>
+                  重置領取綁定（對方換手機時）
+                </button>
+              )}
               <button type="button" className="btn ghost small danger"
                 onClick={() => setSent(removeSent(g.giftId))}>移除紀錄</button>
             </div>

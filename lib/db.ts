@@ -28,6 +28,10 @@ export async function ensureSchema() {
       )`;
       await sql`ALTER TABLE habitat_gifts ADD COLUMN IF NOT EXISTS cloud_key TEXT`;
       await sql`ALTER TABLE habitat_gifts ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE habitat_gifts ADD COLUMN IF NOT EXISTS claim_mode TEXT NOT NULL DEFAULT 'shareable'`;
+      await sql`ALTER TABLE habitat_gifts ADD COLUMN IF NOT EXISTS bound_token_hash TEXT`;
+      await sql`ALTER TABLE habitat_gifts ADD COLUMN IF NOT EXISTS bound_user_id TEXT`;
+      await sql`ALTER TABLE habitat_gifts ADD COLUMN IF NOT EXISTS bound_at TIMESTAMPTZ`;
       await sql`CREATE TABLE IF NOT EXISTS habitat_scheduled_gifts (
         id BIGSERIAL PRIMARY KEY,
         gift_id TEXT NOT NULL,

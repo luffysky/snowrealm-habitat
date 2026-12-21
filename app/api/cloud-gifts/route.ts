@@ -2,6 +2,8 @@ import { cleanEnv, cleanEnvText } from "@/lib/env";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, ensureSchema, sha256Hex } from "@/lib/db";
 import { getCloudConfig, R2CipherStore } from "@/lib/cloud-transfer";
+import { normalizeClaimMode } from "@/lib/claim-binding";
+import { applyClaim, resetBinding, sessionUserId } from "@/lib/claim-server";
 
 // 模式 C 加密雲端傳送：Neon 只存 metadata（密文位置/狀態），R2 只存密文。
 // 密文長期保留至寄件人撤銷/刪除，不自動到期刪除。檔案大小不設硬上限，防濫用靠速率與數量限制。
@@ -43,9 +45,9 @@ export async function POST(req: NextRequest) {
     if ((today[0]?.n ?? 0) >= config.maxGiftsPerDay * 20) {
       return NextResponse.json({ error: "daily_limit_reached" }, { status: 429 });
     }
-    await sql`INSERT INTO habitat_gifts (id, product_slug, claim_code_hash, owner_token_hash, cloud_key)
+    await sql`INSERT INTO habitat_gifts (id, product_slug, claim_code_hash, owner_token_hash, cloud_key, claim_mode)
       VALUES (${body.giftId}, ${body.productSlug}, ${body.claimCodeHash},
-        ${await sha256Hex(body.ownerToken)}, ${key})
+        ${await sha256Hex(body.ownerToken)}, ${key}, ${normalizeClaimMode(body.claimMode)})
       ON CONFLICT (id) DO NOTHING`;
     return NextResponse.json({
       configured: true, uploadUrl: await store.presignPut(key, body.cipherBytes),
@@ -64,28 +66,33 @@ export async function POST(req: NextRequest) {
     await store.put(key, new Uint8Array(bytes));
     return NextResponse.json({ uploaded: true, bytes: bytes.length });
   }
-  if (body.action === "download") {
-    if (!body.claimCodeHash) return NextResponse.json({ error: "bad_request" }, { status: 400 });
-    const rows = await sql`SELECT status, claim_code_hash, cloud_key
-      FROM habitat_gifts WHERE id = ${body.giftId}`;
-    if (!rows.length || !rows[0].cloud_key) return NextResponse.json({ found: false }, { status: 404 });
-    if (rows[0].status === "revoked") return NextResponse.json({ revoked: true });
-    if (rows[0].claim_code_hash !== body.claimCodeHash) return NextResponse.json({ valid: false }, { status: 403 });
-    const bytes = await store.getBytes(rows[0].cloud_key);
-    return NextResponse.json({ valid: true, cipherBase64: Buffer.from(bytes).toString("base64") });
+  if (body.action === "download" || body.action === "claim") {
+    if (!body.claimCodeHash && !body.ownerToken) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    const r = await applyClaim(sql, body.giftId, {
+      claimCodeHash: body.claimCodeHash ?? "", bindToken: body.bindToken,
+      ownerToken: body.ownerToken, userId: await sessionUserId(req),
+    });
+    if (!r.found || !r.cloudKey) return NextResponse.json({ found: false }, { status: 404 });
+    if (r.revoked) return NextResponse.json({ revoked: true });
+    if (!r.valid) return NextResponse.json({ valid: false }, { status: 403 });
+    if (r.decision === "already-claimed") {
+      // 專屬一人已被領取：不給密文、不洩漏內容
+      return NextResponse.json({ valid: true, alreadyClaimed: true, decision: r.decision, claimMode: r.claimMode }, { status: 409 });
+    }
+    if (body.action === "claim") {
+      return NextResponse.json({
+        valid: true, decision: r.decision, claimMode: r.claimMode,
+        ownerPreview: r.decision === "owner-preview",
+        downloadUrl: await store.presignGet(r.cloudKey),
+      });
+    }
+    const bytes = await store.getBytes(r.cloudKey);
+    return NextResponse.json({ valid: true, decision: r.decision, cipherBase64: Buffer.from(bytes).toString("base64") });
   }
 
-  if (body.action === "claim") {
-    if (!body.claimCodeHash) return NextResponse.json({ error: "bad_request" }, { status: 400 });
-    const rows = await sql`SELECT status, claim_code_hash, cloud_key
-      FROM habitat_gifts WHERE id = ${body.giftId}`;
-    if (!rows.length || !rows[0].cloud_key) return NextResponse.json({ found: false }, { status: 404 });
-    if (rows[0].status === "revoked") return NextResponse.json({ revoked: true });
-    if (rows[0].claim_code_hash !== body.claimCodeHash) {
-      return NextResponse.json({ valid: false }, { status: 403 });
-    }
-    await sql`UPDATE habitat_gifts SET status = 'claimed', claimed_at = now() WHERE id = ${body.giftId}`;
-    return NextResponse.json({ valid: true, downloadUrl: await store.presignGet(rows[0].cloud_key) });
+  if (body.action === "reset-binding") {
+    if (!body.ownerToken) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    return NextResponse.json({ reset: await resetBinding(sql, body.giftId, body.ownerToken) });
   }
 
   if (body.action === "revoke") {

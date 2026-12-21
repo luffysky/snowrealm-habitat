@@ -8,6 +8,10 @@ CREATE TABLE IF NOT EXISTS habitat_gifts (
   status TEXT NOT NULL DEFAULT 'active', -- active | claimed | revoked
   claimed_at TIMESTAMPTZ,
   cloud_key TEXT, -- R2 密文位置（模式 C），伺服器不存明文媒體
+  claim_mode TEXT NOT NULL DEFAULT 'shareable', -- exclusive 專屬一人 | shareable 可轉發
+  bound_token_hash TEXT, -- 第一次解鎖裝置 token 的 hash（不存明文）
+  bound_user_id TEXT, -- 第一次解鎖時若已登入，綁帳號（不強制註冊）
+  bound_at TIMESTAMPTZ,
   expires_at TIMESTAMPTZ, -- 不自動刪除，長期保留至寄件人撤銷
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

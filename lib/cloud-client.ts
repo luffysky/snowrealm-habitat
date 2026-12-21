@@ -45,7 +45,7 @@ export async function cloudStatus(): Promise<CloudStatus> {
 
 /** 上傳加密禮物包，回傳 giftId（密文位置由伺服器 metadata 管理） */
 export async function uploadCloudGift(params: {
-  giftId: string; productSlug: string; code: string; ownerToken: string;
+  giftId: string; productSlug: string; code: string; ownerToken: string; claimMode?: string;
   claimCodeHash: string; bundle: Uint8Array;
   onProgress?: (pct: number, etaSeconds: number | null) => void;
 }): Promise<{ ok: true }> {
@@ -54,7 +54,7 @@ export async function uploadCloudGift(params: {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({
       action: "register", giftId: params.giftId, productSlug: params.productSlug,
-      claimCodeHash: params.claimCodeHash, ownerToken: params.ownerToken,
+      claimCodeHash: params.claimCodeHash, ownerToken: params.ownerToken, claimMode: params.claimMode,
       cipherBytes: cipher.length,
     }),
   });
@@ -94,13 +94,17 @@ export async function uploadCloudGift(params: {
 }
 
 /** 收件人：驗證領取碼 → 取得簽名下載 → 本機解密 */
-export async function downloadCloudGift(giftId: string, code: string, claimCodeHash: string): Promise<Uint8Array> {
+export async function downloadCloudGift(
+  giftId: string, code: string, claimCodeHash: string,
+  opts: { bindToken?: string; ownerToken?: string } = {},
+): Promise<Uint8Array> {
   const res = await fetch("/api/cloud-gifts", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action: "claim", giftId, claimCodeHash }),
+    body: JSON.stringify({ action: "claim", giftId, claimCodeHash, ...opts }),
   });
   const data = await res.json().catch(() => ({}));
   if (data.revoked) throw new Error("revoked");
+  if (data.alreadyClaimed) throw new Error("already-claimed");
   if (!res.ok || !data.downloadUrl) throw new Error(data.error ?? "cloud_claim_failed");
   try {
     const cipherRes = await fetch(data.downloadUrl);
@@ -110,10 +114,11 @@ export async function downloadCloudGift(giftId: string, code: string, claimCodeH
   } catch {
     const r = await fetch("/api/cloud-gifts", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "download", giftId, claimCodeHash }),
+      body: JSON.stringify({ action: "download", giftId, claimCodeHash, ...opts }),
     });
     const d = await r.json().catch(() => ({}));
     if (d.revoked) throw new Error("revoked");
+    if (d.alreadyClaimed) throw new Error("already-claimed");
     if (!r.ok || !d.cipherBase64) throw new Error(d.error ?? "cipher_download_failed");
     const bin = atob(d.cipherBase64);
     const cipher = new Uint8Array(bin.length);

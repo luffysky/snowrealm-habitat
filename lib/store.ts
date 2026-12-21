@@ -55,7 +55,7 @@ export function saveProfile(p: { name: string; email: string }) {
 
 export interface SentGift {
   giftId: string; code: string; ownerToken: string;
-  productSlug: string; recipient: string; sender: string; createdAt: string;
+  productSlug: string; recipient: string; sender: string; createdAt: string; claimMode?: string;
 }
 const SENT_KEY = "habitat-sent-v1";
 export function loadSent(): SentGift[] {

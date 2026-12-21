@@ -9,9 +9,13 @@ import { ReplyBox } from "./Reply";
 import { SnowCanvas } from "./ui";
 import { downloadCloudGift, reportCloudGift } from "@/lib/cloud-client";
 import { mediaPut } from "@/lib/media-library";
+import { getBindToken } from "@/lib/bind-token";
+import { benefitsAllowed, type ClaimDecision } from "@/lib/claim-binding";
+import { loadSent } from "@/lib/store";
 
 export default function GiftClient({ giftId }: { giftId: string }) {
-  const [stage, setStage] = useState<"envelope" | "code" | "revealed" | "broken">("envelope");
+  const [stage, setStage] = useState<"envelope" | "code" | "revealed" | "broken" | "claimed">("envelope");
+  const [decision, setDecision] = useState<ClaimDecision>("shareable");
   const [code, setCode] = useState("");
   const [payload, setPayload] = useState<GiftPayload | null>(null);
   const [error, setError] = useState("");
@@ -41,17 +45,26 @@ export default function GiftClient({ giftId }: { giftId: string }) {
     setBusy(true); setError("");
     try {
       // 雲端登記啟用時先驗證未撤銷；未啟用時以解密本身為存取控制
+      const ownerMatch = window.location.hash.match(/[#&]owner=([^&]+)/);
+      const ownerToken = ownerMatch ? decodeURIComponent(ownerMatch[1])
+        : loadSent().find((g) => g.giftId === giftId)?.ownerToken;
+      const bindToken = getBindToken();
       try {
         const res = await fetch("/api/gifts", {
           method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "claim", giftId, claimCodeHash: await hashClaimCode(code, giftId) }),
+          body: JSON.stringify({
+            action: "claim", giftId, claimCodeHash: await hashClaimCode(code, giftId),
+            bindToken, ownerToken,
+          }),
         });
         const data = await res.json().catch(() => ({}));
         if (!isCloud && data.revoked) { setError("這份禮物已被寄件人撤銷，無法開啟。"); setBusy(false); return; }
+        if (data.alreadyClaimed) { setStage("claimed"); setBusy(false); return; }
+        if (data.decision) setDecision(data.decision);
       } catch { /* 離線時仍以解密驗證 */ }
       if (isCloud) {
         // 模式 C：下載密文 → 本機解密 → 媒體存入收件人本機媒體庫
-        const plain = await downloadCloudGift(giftId, code, await hashClaimCode(code, giftId));
+        const plain = await downloadCloudGift(giftId, code, await hashClaimCode(code, giftId), { bindToken, ownerToken });
         const bundle = JSON.parse(new TextDecoder().decode(plain));
         if (bundle.mediaBase64 && bundle.design?.background) {
           const binary = atob(bundle.mediaBase64);
@@ -80,12 +93,25 @@ export default function GiftClient({ giftId }: { giftId: string }) {
       setStage("revealed");
       fetch("/api/gift-opened", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ giftId }) }).catch(() => {});
     } catch (e) {
+      if (e instanceof Error && e.message === "already-claimed") { setStage("claimed"); return; }
       setError(e instanceof Error && e.message === "revoked"
         ? "這份禮物已被寄件人撤銷，雲端密文已刪除，無法開啟。"
         : "領取碼不正確，或連結不完整。請確認寄件人給你的領取碼再試一次。");
     } finally { setBusy(false); }
   };
 
+  if (stage === "claimed") {
+    return (
+      <div className="gift-shell">
+        <SnowCanvas density={50} />
+        <h1>這份禮物已被領取</h1>
+        <p>這是一份專屬一人的禮物，已經被收件人領取綁定了，所以無法在這台裝置開啟。
+          如果你就是收件人、只是換了手機或清過瀏覽器資料，請寄件人到「我送出的禮物」按「重置領取綁定」，
+          或登入當初領取的帳號再試。</p>
+        <Link className="btn" href="/collections/christmas">看看聖誕限定禮物</Link>
+      </div>
+    );
+  }
   if (stage === "broken") {
     return (
       <div className="gift-shell">
@@ -103,7 +129,7 @@ export default function GiftClient({ giftId }: { giftId: string }) {
       <div className="gift-revealed">
         <span className="eyebrow">SnowRealm Cards · 專屬禮物</span>
         <h1>{product.name}</h1>
-        <Experience product={product} data={payload} giftId={giftId} autoOpen design={payload.design} />
+        <Experience product={product} data={payload} giftId={giftId} autoOpen design={payload.design} hideCollect={!benefitsAllowed(decision)} />
         {payload.design?.voiceDataUrl && (
           <div className="voice-box"><p>寄件人的語音留言</p><audio controls src={payload.design.voiceDataUrl} /></div>
         )}
@@ -118,8 +144,10 @@ export default function GiftClient({ giftId }: { giftId: string }) {
             ))}
           </section>
         )}
-        {payload.design?.decorPack && <DecorGrant />}
-        <ReplyBox giftId={giftId} code={code} senderName={payload.sender} productSlug={product.slug} />
+        {payload.design?.decorPack && benefitsAllowed(decision) && <DecorGrant />}
+        {decision === "owner-preview"
+          ? <p className="notice">寄件人預覽模式：這次開啟不會消耗領取綁定，收件人仍可正常領取。收藏與獎勵權益只發給收件人。</p>
+          : <ReplyBox giftId={giftId} code={code} senderName={payload.sender} productSlug={product.slug} />}
         <p className="gift-cta">喜歡這份心意嗎？你也可以為重要的人準備一份。</p>
         <Link className="btn gold" href={`/studio/${product.slug}`}>我也要送一份</Link>
       </div>
