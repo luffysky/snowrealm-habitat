@@ -31,3 +31,11 @@ test("權益只給收件人", () => {
   assert.equal(benefitsAllowed("owner-preview"), false);
   assert.equal(benefitsAllowed("already-claimed"), false);
 });
+
+import { friendlyDevice } from "../lib/device-name.mjs";
+test("UA 友善名稱", () => {
+  assert.equal(friendlyDevice("Mozilla/5.0 (Linux; Android 14) AppleWebKit Chrome/159.0.0.0 Mobile Safari/537.36"), "Android · Chrome");
+  assert.equal(friendlyDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Version/17.0 Mobile Safari/604.1"), "iPhone · Safari");
+  assert.equal(friendlyDevice("Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537.36 Edg/120"), "Windows 電腦 · Edge");
+  assert.equal(friendlyDevice(null), "未知裝置");
+});

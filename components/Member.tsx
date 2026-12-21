@@ -5,6 +5,7 @@ import { Mail, KeyRound, LogOut, Download, Trash2, Check } from "lucide-react";
 import { authClient, useSession, signOut } from "@/lib/auth-client";
 import { LegalModal } from "./LegalModal";
 import type { LegalDocKey } from "./Legal";
+import { friendlyDevice } from "@/lib/device-name";
 
 type Status = { configured: boolean; magicLink: boolean; passkey: boolean; google: boolean; testMode: boolean; user: { email: string; name?: string } | null };
 function useStatus() {
@@ -136,6 +137,7 @@ export function MemberAccount() {
         <label>顯示暱稱<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></label>
         <button className="btn gold" type="submit"><Check size={16} /> 儲存暱稱</button>
       </form>
+      {msg && <p className="member-msg" role="status"><Check size={17} /> {msg}</p>}
       <div className="product-actions">
         <button className="btn" onClick={addPasskey}><KeyRound size={16} /> 新增 Passkey</button>
         <a className="btn" href="/api/member?export=1"><Download size={16} /> 匯出我的資料</a>
@@ -144,7 +146,7 @@ export function MemberAccount() {
       <h2>登入裝置</h2>
       {sessions.length === 0 ? <p>目前裝置登入中。</p> : (
         <ul className="session-list">{sessions.map((s) => (
-          <li key={s.id}><span>{s.userAgent ?? "未知裝置"} · 到期 {new Date(s.expiresAt).toLocaleDateString("zh-TW")}</span>
+          <li key={s.id}><span>{friendlyDevice(s.userAgent)} · 到期 {new Date(s.expiresAt).toLocaleDateString("zh-TW")}</span>
             <button className="btn small ghost" onClick={async () => { await authClient.revokeSession({ token: s.token }); setSessions(sessions.filter((x) => x.id !== s.id)); }}>撤銷</button></li>
         ))}</ul>
       )}
@@ -154,7 +156,6 @@ export function MemberAccount() {
       )}
       <h2>購買紀錄</h2>
       <p>付費功能尚未上線，之後購買紀錄會顯示在這裡。</p>
-      {msg && <p className="success" role="status">{msg}</p>}
       <button className="btn danger" onClick={del}><Trash2 size={16} /> 刪除帳號</button>
     </div>
   );
