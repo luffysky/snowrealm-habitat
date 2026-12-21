@@ -19,6 +19,7 @@ export interface CardDesign {
     mediaId?: string | null; // 本機媒體庫 ID（影片 Blob 存 IndexedDB，不進 payload）
     videoStart?: number; videoDuration?: number; muted?: boolean;
     fit: "cover" | "contain";
+    placement?: "frame" | "background"; // 沉浸式/360：相框牆面 or 替換背景
     scale: number; x: number; y: number; // x,y -50..50
     blur: number; brightness: number; radius: number;
   };
@@ -30,6 +31,7 @@ export interface CardDesign {
   unlockAt?: string | null; // 倒數開啟解鎖時間 ISO（付費功能）
   cocreation?: { name: string; text: string; photo?: string | null }[]; // 多人共創留言（付費功能）
   decorPack?: boolean; // 專屬空間裝飾包（沉浸版附，付費功能）
+  panorama?: { enabled: boolean; mode: "frame" | "scene"; placement: "wall" | "window" | "table"; size: number }; // 360：一般照片進相框，2:1 才當場景
   text: {
     font: string; // fontCatalog id（lib/fonts.ts）
     color: string; stroke: boolean; shadow: boolean;

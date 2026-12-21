@@ -10,8 +10,10 @@ import { addToCollection, isCollected } from "@/lib/store";
 import { defaultDesign, type CardDesign } from "@/lib/design";
 import InteractionPlayer from "./InteractionPlayer";
 import { normalizePlan } from "@/lib/interactions";
+import { mediaGet } from "@/lib/media-library";
 import DesignLayers from "./DesignLayers";
 import ExportPanel from "./ExportPanel";
+import Panorama from "./Panorama";
 import { useLang } from "@/lib/i18n";
 
 export interface ExperienceData {
@@ -28,7 +30,7 @@ const demoData: ExperienceData = {
 };
 
 export default function Experience({
-  product, data = demoData, giftId, autoOpen = false, design, interactiveStickers, onStickerMove, selectedSticker, onSelectSticker, previewMode, hideCollect,
+  product, data = demoData, giftId, autoOpen = false, design, interactiveStickers, onStickerMove, selectedSticker, onSelectSticker, previewMode, hideCollect, ...dp
 }: {
   product: Product;
   data?: ExperienceData;
@@ -57,7 +59,7 @@ export default function Experience({
     interactiveStickers={interactiveStickers} onStickerMove={onStickerMove} selectedSticker={selectedSticker} onSelectSticker={onSelectSticker} />;
   if (product.kind === "dynamic") return <DynamicCard product={product} data={data} giftId={giftId} autoOpen={autoOpen} design={d} hideCollect={hideCollect}
     interactiveStickers={interactiveStickers} onStickerMove={onStickerMove} selectedSticker={selectedSticker} onSelectSticker={onSelectSticker} />;
-  return <CabinWorld product={product} data={data} giftId={giftId} design={d} hideCollect={hideCollect} />;
+  return <CabinWorld product={product} data={data} giftId={giftId} design={d} hideCollect={hideCollect} {...dp} />;
 }
 
 type DesignProps = {
@@ -199,7 +201,7 @@ const giftBlessings = [
   "第三個禮物盒：願明年的你，比今年更喜歡自己的生活。",
 ];
 
-function CabinWorld({ product, data, giftId, design, hideCollect }: { product: Product; data: ExperienceData; giftId?: string; design: CardDesign; hideCollect?: boolean }) {
+function CabinWorld({ product, data, giftId, design, hideCollect, ...dp }: { product: Product; data: ExperienceData; giftId?: string; design: CardDesign; hideCollect?: boolean } & Omit<DesignProps, "design" | "hideCollect">) {
   const [lit, setLit] = useState(false);
   const [openedGifts, setOpenedGifts] = useState<number[]>([]);
   const [note, setNote] = useState("歡迎來到聖誕夜的小屋。點亮聖誕樹，打開禮物盒，讀一封信。");
@@ -207,6 +209,27 @@ function CabinWorld({ product, data, giftId, design, hideCollect }: { product: P
   const [snowing, setSnowing] = useState(true);
   const { playing, toggle } = useMusicBox(design.music);
   const stageRef = useRef<HTMLDivElement>(null);
+  const bg = design.background;
+  const hasCustom = bg.type !== "illustration" && Boolean(bg.image || bg.mediaId);
+  const placement = bg.placement ?? "frame";
+  const [frameVideoUrl, setFrameVideoUrl] = useState<string | null>(null);
+  const [imgRatio, setImgRatio] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (bg.type !== "video" && bg.image) {
+      const im = new Image();
+      im.onload = () => setImgRatio(im.naturalWidth / Math.max(1, im.naturalHeight));
+      im.src = bg.image;
+    } else setImgRatio(undefined);
+  }, [bg.type, bg.image]);
+  useEffect(() => {
+    let url: string | null = null;
+    if (bg.type === "video" && bg.mediaId) {
+      mediaGet(bg.mediaId).then((item) => {
+        if (item) { url = URL.createObjectURL(item.blob); setFrameVideoUrl(url); }
+      }).catch(() => {});
+    } else setFrameVideoUrl(null);
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [bg.type, bg.mediaId]);
 
   useEffect(() => {
     if (stageRef.current) animate(stageRef.current, { opacity: [0, 1], scale: [1.03, 1], duration: 1100, ease: "outCubic" });
@@ -224,13 +247,48 @@ function CabinWorld({ product, data, giftId, design, hideCollect }: { product: P
   };
   const reset = () => { setLit(false); setOpenedGifts([]); setShowLetter(false); setNote("歡迎來到聖誕夜的小屋。點亮聖誕樹，打開禮物盒，讀一封信。"); };
 
+  if (design.panorama?.enabled) {
+    const custom = hasCustom
+      ? bg.type === "video"
+        ? (frameVideoUrl ? { kind: "video" as const, src: frameVideoUrl } : null)
+        : bg.image ? { kind: "image" as const, src: bg.image, ratio: imgRatio } : null
+      : null;
+    return (
+      <div className="experience">
+        <Panorama scene="cabin" custom={custom} mode={design.panorama.mode}
+          placement={design.panorama.placement} size={design.panorama.size} />
+        <p className="cabin-note" role="status">給 {data.recipient}：{data.message} — {data.sender}</p>
+        <div className="experience-actions">
+          <button className="btn ghost" onClick={toggle}>{playing ? <VolumeX size={17} /> : <Music size={17} />} {playing ? "關閉音樂" : "播放音樂"}</button>
+          {!hideCollect && <CollectButton product={product} data={data} giftId={giftId} design={design} />}
+        </div>
+        <ExportPanel product={product} data={data} design={design} />
+      </div>
+    );
+  }
   return (
     <div className="experience">
       <div className="cabin-stage" ref={stageRef}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={product.image} alt="聖誕夜的小屋場景" />
+        {hasCustom && placement === "background" ? (
+          <div className="cabin-custom-bg">
+            <DesignLayers design={design} data={data} fallbackImage={product.image} {...dp} />
+          </div>
+        ) : (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={product.image} alt="聖誕夜的小屋場景" />
+            {hasCustom && (
+              <figure className="cabin-frame" aria-label="你的照片相框">
+                {bg.type === "video" && frameVideoUrl
+                  ? <video src={frameVideoUrl} autoPlay loop muted playsInline />
+                  : /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src={bg.image ?? product.image} alt="你上傳的照片" />}
+              </figure>
+            )}
+            <div className="cabin-effects"><DesignLayers design={{ ...design, background: { ...design.background, type: "illustration", image: null }, stickers: design.stickers }} data={{ recipient: "", sender: "", message: "" }} fallbackImage={product.image} overlayOnly {...dp} /></div>
+          </>
+        )}
         {snowing && <SnowCanvas density={70} />}
-        <div className="cabin-effects"><DesignLayers design={{ ...design, background: { ...design.background, type: "illustration", image: null }, stickers: design.stickers }} data={{ recipient: "", sender: "", message: "" }} fallbackImage={product.image} overlayOnly /></div>
         <span className="tree-glow" style={{ opacity: lit ? 0.85 : 0 }} aria-hidden="true" />
         <button className="hotspot" style={{ left: "31%", top: "30%" }} onClick={lightTree} aria-label="點亮聖誕樹">
           <TreePine size={18} /> {lit ? "熄燈" : "點亮聖誕樹"}

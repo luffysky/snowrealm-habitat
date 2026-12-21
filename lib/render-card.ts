@@ -16,6 +16,7 @@ const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, rejec
 
 export interface PreparedAssets {
   bg: HTMLImageElement;
+  scene?: HTMLImageElement | null; // 沉浸式相框模式的場景圖
   stickers: Map<string, HTMLImageElement>;
   photo: HTMLImageElement | null;
   particles: ReturnType<typeof createParticles>;
@@ -24,6 +25,8 @@ export interface PreparedAssets {
 export async function prepareAssets(product: Product, data: RenderData, design: CardDesign): Promise<PreparedAssets> {
   const bgSrc = design.background.image ? design.background.image : product.image;
   const bg = await loadImage(bgSrc);
+  const scene = product.kind === "world" && design.background.placement !== "background" && design.background.image
+    ? await loadImage(product.image).catch(() => null) : null;
   const stickers = new Map<string, HTMLImageElement>();
   for (const s of design.stickers) {
     if (!stickers.has(s.type)) {
@@ -32,7 +35,7 @@ export async function prepareAssets(product: Product, data: RenderData, design: 
   }
   const photo = data.photo ? await loadImage(data.photo).catch(() => null) : null;
   await ensureFontLoaded(design.text.font, `${data.recipient}${data.sender}${data.message}`);
-  return { bg, stickers, photo, particles: createParticles(design.effects) };
+  return { bg, scene, stickers, photo, particles: createParticles(design.effects) };
 }
 
 function drawCover(
@@ -66,7 +69,22 @@ export function drawFrame(
   ctx.filter = `blur(${bg.blur}px) brightness(${bg.brightness})`;
   const scaleIn = 0.94 + 0.06 * reveal;
   ctx.translate(w / 2, h / 2); ctx.scale(scaleIn, scaleIn); ctx.translate(-w / 2, -h / 2);
-  if (opts.videoEl && opts.videoEl.videoWidth) {
+  if (assets.scene) {
+    // 沉浸式相框模式：場景為底，自己的照片/影片封面進牆面金框
+    drawCover(ctx, assets.scene, assets.scene.naturalWidth, assets.scene.naturalHeight, w, h, "cover", 1, 0, 0);
+    const fw = w * 0.34, fh = fw * 0.78, fx = w * 0.60, fy = h * 0.10;
+    ctx.save();
+    ctx.fillStyle = "#c9a35c"; ctx.beginPath(); ctx.roundRect(fx - 8, fy - 8, fw + 16, fh + 16, 14); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 10); ctx.clip();
+    if (opts.videoEl && opts.videoEl.videoWidth) {
+      ctx.translate(fx, fy);
+      drawCover(ctx, opts.videoEl, opts.videoEl.videoWidth, opts.videoEl.videoHeight, fw, fh, "cover", 1, 0, 0);
+    } else {
+      ctx.translate(fx, fy);
+      drawCover(ctx, assets.bg, assets.bg.naturalWidth, assets.bg.naturalHeight, fw, fh, "cover", 1, 0, 0);
+    }
+    ctx.restore();
+  } else if (opts.videoEl && opts.videoEl.videoWidth) {
     drawCover(ctx, opts.videoEl, opts.videoEl.videoWidth, opts.videoEl.videoHeight, w, h, bg.fit, bg.scale, bg.x, bg.y);
   } else {
     drawCover(ctx, assets.bg, assets.bg.naturalWidth, assets.bg.naturalHeight, w, h, bg.fit, bg.scale, bg.x, bg.y);

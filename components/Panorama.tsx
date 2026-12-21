@@ -31,7 +31,11 @@ const HOTSPOTS: Record<string, { id: string; label: string; icon: any; u: number
   ],
 };
 
-export default function Panorama({ scene = "cabin" }: { scene?: "cabin" | "room" }) {
+export type PanoramaCustom = { kind: "image" | "video"; src: string; ratio?: number } | null;
+export default function Panorama({ scene = "cabin", custom = null, mode = "frame", placement = "wall", size = 1 }: {
+  scene?: "cabin" | "room"; custom?: PanoramaCustom; mode?: "frame" | "scene";
+  placement?: "wall" | "window" | "table"; size?: number;
+}) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const hotspotRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -44,7 +48,15 @@ export default function Panorama({ scene = "cabin" }: { scene?: "cabin" | "room"
   // lon: 水平角（度），0 = 貼圖中心（壁爐）；初始 12° 讓壁爐與聖誕樹同框
   const stateRef = useRef({ lon: 12, lat: 0, dragging: false, px: 0, py: 0, lastDrag: 0 });
   const spots = HOTSPOTS[scene];
-  const src = scene === "room" ? "/assets/panorama-room.webp" : "/assets/panorama-cabin.webp";
+  const official = scene === "room" ? "/assets/panorama-room.webp" : "/assets/panorama-cabin.webp";
+  // 只有接近 2:1 的圖才當全景場景；一般照片硬拉會變形，自動改相框
+  const sceneOk = mode === "scene" && custom?.kind === "image" && custom.ratio !== undefined && Math.abs(custom.ratio - 2) < 0.25;
+  const src = sceneOk && custom ? custom.src : official;
+  const frameMedia = custom && !sceneOk ? custom : null;
+  const ratioWarn = mode === "scene" && custom && !sceneOk;
+  const framePos = placement === "window" ? { u: 0.26, v: 0.4 } : placement === "table" ? { u: 0.7, v: 0.62 } : { u: 0.5, v: 0.4 };
+  const frameRef = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     (navigator as any).xr?.isSessionSupported?.("immersive-vr").then(setXr).catch(() => {});
@@ -139,14 +151,24 @@ export default function Panorama({ scene = "cabin" }: { scene?: "cabin" | "room"
             el.style.left = `${(v.x * 0.5 + 0.5) * 100}%`;
             el.style.top = `${(-v.y * 0.5 + 0.5) * 100}%`;
           });
+          const fel = frameRef.current;
+          if (fel) {
+            const a = (framePos.u - 0.5) * Math.PI * 2;
+            const v = new THREE.Vector3(R * 0.9 * Math.sin(a), (0.5 - framePos.v) * H * 0.9, -R * 0.9 * Math.cos(a)).project(camera);
+            const visible = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+            fel.style.display = visible ? "block" : "none";
+            fel.style.left = `${(v.x * 0.5 + 0.5) * 100}%`;
+            fel.style.top = `${(-v.y * 0.5 + 0.5) * 100}%`;
+          }
         };
+        const tickFrame = () => {};
         tick();
       } catch {
         if (!disposed) setFallback(true);
       }
     })();
     return () => { disposed = true; cancelAnimationFrame(raf); ro?.disconnect(); renderer?.dispose?.(); };
-  }, [scene, src, spots]);
+  }, [scene, src, spots, framePos.u, framePos.v]);
 
   const exitFs = useCallback(() => {
     const d = document as any;
@@ -217,6 +239,20 @@ export default function Panorama({ scene = "cabin" }: { scene?: "cabin" | "room"
       <div ref={wrapRef} className={`panorama-wrap panorama-fallback${immersive ? " immersive" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt="寄居所全景（2D 退回）" />
+        {frameMedia && (
+          <button type="button" className={`panorama-frame place-${placement}`} style={{ width: `${Math.round(34 * size)}%`, left: "50%", top: "42%" }}
+            aria-label="你的照片，點開放大" onClick={() => setExpanded(true)}>
+            {frameMedia.kind === "video" ? <video src={frameMedia.src} autoPlay loop muted playsInline />
+              : /* eslint-disable-next-line @next/next/no-img-element */ <img src={frameMedia.src} alt="你的照片" />}
+            <span>點開放大</span>
+          </button>
+        )}
+        {expanded && frameMedia && (
+          <div className="panorama-expand" role="dialog" aria-label="放大看照片" onClick={() => setExpanded(false)}>
+            {frameMedia.kind === "video" ? <video src={frameMedia.src} autoPlay loop muted playsInline controls />
+              : /* eslint-disable-next-line @next/next/no-img-element */ <img src={frameMedia.src} alt="你的照片放大" />}
+          </div>
+        )}
         <button type="button" className="panorama-fs-btn" aria-label={isFs ? "退出全螢幕" : "全螢幕"}
           onClick={() => (isFs ? exitFs() : enterFs())}>
           {isFs ? <Minimize size={18} /> : <Maximize size={18} />}
@@ -256,6 +292,25 @@ export default function Panorama({ scene = "cabin" }: { scene?: "cabin" | "room"
             <Icon size={18} />
           </button>
         ))}
+        {frameMedia && (
+          <button ref={frameRef} type="button" className={`panorama-frame place-${placement}`}
+            style={{ width: `${Math.round(34 * size)}%` }}
+            aria-label="你的照片，點開放大" onClick={() => setExpanded(true)}>
+            {frameMedia.kind === "video"
+              ? <video src={frameMedia.src} autoPlay loop muted playsInline />
+              : /* eslint-disable-next-line @next/next/no-img-element */ <img src={frameMedia.src} alt="你的照片" />}
+            <span>點開放大</span>
+          </button>
+        )}
+        {ratioWarn && <p className="panorama-warn" role="status">這張不是 2:1 全景圖，硬拉會變形，已自動放進相框。</p>}
+        {expanded && frameMedia && (
+          <div className="panorama-expand" role="dialog" aria-label="放大看照片" onClick={() => setExpanded(false)}>
+            {frameMedia.kind === "video"
+              ? <video src={frameMedia.src} autoPlay loop muted playsInline controls />
+              : /* eslint-disable-next-line @next/next/no-img-element */ <img src={frameMedia.src} alt="你的照片放大" />}
+            <button type="button" className="panorama-close-btn" aria-label="關閉放大" onClick={() => setExpanded(false)}><X size={20} /></button>
+          </div>
+        )}
         <button type="button" className="panorama-fs-btn"
           aria-label={isFs ? "退出全螢幕" : "全螢幕"}
           onClick={() => (isFs ? exitFs() : enterFs())}>

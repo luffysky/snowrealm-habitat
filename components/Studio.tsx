@@ -24,6 +24,7 @@ import { mediaGet, formatBytes } from "@/lib/media-library";
 import { cloudStatus, uploadCloudGift, revokeCloudGift, type CloudStatus } from "@/lib/cloud-client";
 import { defaultClaimMode, type ClaimMode } from "@/lib/claim-binding";
 import { hasPaidEntitlement } from "@/lib/bind-token";
+import OutpaintButton from "./OutpaintButton";
 import { pricing } from "@/lib/pricing";
 
 type Mode = "local" | "embed" | "cloud";
@@ -239,6 +240,58 @@ export default function Studio({ product }: { product: Product }) {
           </small>
         </fieldset>
 
+        {product.kind === "world" && (<>
+          <fieldset className="mode-box">
+            <legend>沉浸式：你的照片／影片放哪裡</legend>
+            <label className={(design.background.placement ?? "frame") === "frame" ? "mode-option active" : "mode-option"}>
+              <input type="radio" name="placement" checked={(design.background.placement ?? "frame") === "frame"}
+                onChange={() => setDesign({ ...design, background: { ...design.background, placement: "frame" } })} />
+              <span><strong>放進場景相框</strong>
+                <small>保留小屋場景與互動熱點，你的照片／影片掛在牆面金框裡（影片會播放）。先在下方背景分頁上傳照片或影片。</small></span>
+            </label>
+            <label className={design.background.placement === "background" ? "mode-option active" : "mode-option"}>
+              <input type="radio" name="placement" checked={design.background.placement === "background"}
+                onChange={() => setDesign({ ...design, background: { ...design.background, placement: "background" } })} />
+              <span><strong>替換整個背景</strong>
+                <small>你的照片／影片成為場景背景，互動熱點、特效、貼紙、文字保留。</small></span>
+            </label>
+          </fieldset>
+          <fieldset className="mode-fieldset">
+            <legend>360 全景模式（沉浸式）</legend>
+            <p className="privacy-note">一般照片不要硬拉成全景，會變形：放進場景相框／窗景最自然，點開放大。只有 2:1 的 360 全景圖（寬是高的兩倍）才適合當整個場景。先在「背景」分頁上傳照片／影片。</p>
+            <label className="check-row">
+              <input type="checkbox" checked={Boolean(design.panorama?.enabled)}
+                onChange={(e) => setDesign({ ...design, panorama: { enabled: e.target.checked, mode: design.panorama?.mode ?? "frame", placement: design.panorama?.placement ?? "wall", size: design.panorama?.size ?? 1 } })} />
+              用 360 全景呈現（可拖曳看四周、可全螢幕）
+            </label>
+            {design.panorama?.enabled && (<>
+              <div className="preset-row" role="radiogroup" aria-label="照片放法">
+                {([["frame", "一般照片：放相框／窗景"], ["scene", "360 圖（2:1）：當整個場景"]] as const).map(([v, label]) => (
+                  <button key={v} type="button" className={design.panorama!.mode === v ? "chip active" : "chip"}
+                    onClick={() => setDesign({ ...design, panorama: { ...design.panorama!, mode: v } })}>{label}</button>
+                ))}
+              </div>
+              {design.panorama.mode === "frame" && (<>
+                <div className="preset-row" role="radiogroup" aria-label="相框位置">
+                  {([["wall", "牆面畫框"], ["window", "窗景"], ["table", "桌上相框"]] as const).map(([v, label]) => (
+                    <button key={v} type="button" className={design.panorama!.placement === v ? "chip active" : "chip"}
+                      onClick={() => setDesign({ ...design, panorama: { ...design.panorama!, placement: v } })}>{label}</button>
+                  ))}
+                </div>
+                <label>相框大小
+                  <input type="range" min={0.6} max={1.6} step={0.1} value={design.panorama.size}
+                    onChange={(e) => setDesign({ ...design, panorama: { ...design.panorama!, size: Number(e.target.value) } })} />
+                </label>
+              </>)}
+              {design.panorama.mode === "scene" && <p className="privacy-note">上傳的圖若不是接近 2:1，系統會自動改放相框，避免變形。影片一律放相框播放。</p>}
+              <OutpaintButton
+                image={design.background.type !== "video" ? (design.background.image ?? null) : null}
+                onDone={(dataUrl) => setDesign({ ...design, background: { ...design.background, type: "custom", image: dataUrl, mediaId: null }, panorama: { ...design.panorama!, mode: "scene" } })}
+                onFail={() => setDesign({ ...design, panorama: { ...design.panorama!, mode: "frame" } })}
+              />
+            </>)}
+          </fieldset>
+        </>)}
         <Editor design={design} setDesign={setDesign}
           selectedSticker={selectedSticker} setSelectedSticker={setSelectedSticker} />
 
