@@ -5,7 +5,7 @@ import { Globe, Home, Gift, Menu, Sparkles, TreePine, User, X } from "lucide-rea
 import { usePathname } from "next/navigation";
 import { useLang, langLabels, Lang } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
-import { createMusicPlayer } from "@/lib/music";
+import { getPlayerState, subscribePlayer, toggleTrack, pausePlayer } from "@/lib/player-store";
 import { productPriceText, currencies, currencyForLang } from "@/lib/pricing";
 import { localized } from "@/lib/localize";
 
@@ -186,19 +186,14 @@ export function SnowCanvas({ density = 90 }: { density?: number }) {
   return <canvas ref={ref} className="snow-canvas" aria-hidden="true" />;
 }
 
-/** 音樂庫播放（公版旋律自製編曲＋原創，見 lib/music.ts） */
+/** 音樂播放：全站單一來源（底部播放器同步，不疊音） */
 export function useMusicBox(trackId?: string) {
-  const [playing, setPlaying] = useState(false);
-  const playerRef = useRef<ReturnType<typeof createMusicPlayer> | null>(null);
-  const stop = () => { playerRef.current?.stop(); playerRef.current = null; setPlaying(false); };
-  const toggle = () => {
-    if (playing) return stop();
-    if (trackId === "none") return;
-    playerRef.current = createMusicPlayer(trackId);
-    playerRef.current.start();
-    setPlaying(true);
-  };
-  useEffect(() => () => playerRef.current?.stop(), []);
+  const [, force] = useState(0);
+  useEffect(() => subscribePlayer(() => force((n) => n + 1)), []);
+  const st = getPlayerState();
+  const playing = Boolean(trackId && trackId !== "none" && st.id === trackId && st.playing);
+  const toggle = () => { if (trackId && trackId !== "none") toggleTrack(trackId); };
+  const stop = () => { if (playing) pausePlayer(); };
   return { playing, toggle, stop };
 }
 
