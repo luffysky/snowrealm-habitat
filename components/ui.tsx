@@ -24,6 +24,9 @@ export function Nav() {
     { href: "/cards", label: t("cards") },
     { href: "/collections/christmas", label: t("christmas") },
     { href: "/collections/new-year", label: t("newYear") },
+    { href: "/festivals", label: "節日全系列" },
+    { href: "/collection-book", label: "收集冊" },
+    { href: "/couple", label: "情侶空間" },
     { href: "/habitat", label: t("habitat") },
     { href: "/collection", label: t("collection") },
     { href: "/business", label: t("business") },
@@ -87,6 +90,9 @@ export function Footer() {
           <Link href="/collections/new-year">過年限定系列・羊年</Link>
           <Link href="/business">企業版・整批賀卡</Link>
           <Link href="/ar/red-packet">AR 紅包原型</Link>
+          <Link href="/festivals">節日全系列</Link>
+          <Link href="/collection-book">收集冊圖鑑</Link>
+          <Link href="/couple">情侶共同空間</Link>
         </div>
         <div>
           <strong>我的世界</strong>

@@ -1,3 +1,4 @@
+import { festivals } from "./festivals";
 export type ExperienceKind = "static" | "dynamic" | "world";
 
 export interface Product {
@@ -314,6 +315,12 @@ export const products: Product[] = [
   },
 ];
 
+for (const f of festivals) f.cards.forEach((c,i)=>products.push({
+  slug:c.slug,name:c.name,series:"SnowRealm Cards",kind:i===0?"static":"dynamic",
+  kindLabel:i===0?"精緻靜態賀卡":"動態賀卡（動畫）",image:`/assets/card-${c.slug}.webp`,
+  tagline:c.tagline,description:`${f.name}原創插畫賀卡。客製收件人與祝福，加上互動環節、特效、貼紙與音樂，下載或以專屬連結加領取碼私人贈送，收藏進萬物寄居所。`,
+  features:["原創插畫卡面","互動環節可設計","特效貼紙音樂客製","專屬禮物連結＋領取碼"],access:"free",occasion:f.name,
+  motion:{effect:f.effect,ribbon:f.ribbon,openText:`點按拆開緞帶，開啟${f.name}祝福`}}));
 export const getProduct = (slug: string) => products.find((p) => p.slug === slug);
 
 export const presetMessages = [
