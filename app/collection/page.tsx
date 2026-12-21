@@ -1,2 +1,3 @@
 import { CollectionClient } from "@/components/Personal";
-export default function Page() { return <CollectionClient />; }
+import UserNav from "@/components/UserNav";
+export default function Page() { return <><UserNav /><CollectionClient /></>; }

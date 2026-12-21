@@ -39,3 +39,17 @@ test("UA 友善名稱", () => {
   assert.equal(friendlyDevice("Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537.36 Edg/120"), "Windows 電腦 · Edge");
   assert.equal(friendlyDevice(null), "未知裝置");
 });
+
+import { roleFor, canDo, adminConfigured } from "../lib/admin-roles.mjs";
+test("管理後台白名單角色", () => {
+  const env = { ADMIN_EMAILS: "Boss@Example.com", SUPPORT_EMAILS: "help@example.com", READONLY_EMAILS: "look@example.com" };
+  assert.equal(roleFor("boss@example.com", env), "admin");
+  assert.equal(roleFor("help@example.com", env), "support");
+  assert.equal(roleFor("look@example.com", env), "readonly");
+  assert.equal(roleFor("nobody@example.com", env), null);
+  assert.equal(adminConfigured({}), false);
+  assert.equal(canDo("readonly", "inquiry-stage"), false);
+  assert.equal(canDo("support", "inquiry-stage"), true);
+  assert.equal(canDo("support", "redeem-generate"), false);
+  assert.equal(canDo("admin", "redeem-generate"), true);
+});

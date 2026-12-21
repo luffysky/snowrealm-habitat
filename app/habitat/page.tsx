@@ -1,2 +1,3 @@
 import { HabitatClient } from "@/components/Personal";
-export default function Page() { return <HabitatClient />; }
+import UserNav from "@/components/UserNav";
+export default function Page() { return <><UserNav /><HabitatClient /></>; }

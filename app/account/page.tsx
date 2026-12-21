@@ -1,2 +1,3 @@
 import { MemberAccount } from "@/components/Member";
-export default function Page() { return <MemberAccount />; }
+import UserNav from "@/components/UserNav";
+export default function Page() { return <><UserNav /><MemberAccount /></>; }

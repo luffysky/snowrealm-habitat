@@ -1,0 +1,271 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { STAGE_LABELS, INQUIRY_STAGES } from "@/lib/admin-roles";
+
+type Any = Record<string, any>;
+const TABS = [
+  ["dashboard", "儀表板"], ["crm", "CRM 客戶"], ["inquiries", "企業管道"],
+  ["users", "使用者"], ["orders", "訂單／兌換"], ["erp", "ERP 商品庫存"],
+  ["reports", "檢舉處理"], ["audit", "稽核紀錄"],
+] as const;
+
+export default function Admin() {
+  const [tab, setTab] = useState<string>("dashboard");
+  const [data, setData] = useState<Any | null>(null);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+  const [codes, setCodes] = useState<string[]>([]);
+
+  const load = useCallback(async (view: string) => {
+    setErr("");
+    const r = await fetch(`/api/admin?view=${view}`);
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) { setData(null); setErr(d.error ?? "error"); return; }
+    setData(d);
+  }, []);
+  useEffect(() => { load(tab); }, [tab, load]);
+
+  const act = async (body: Any) => {
+    setMsg("");
+    const r = await fetch("/api/admin", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) { setMsg(`操作失敗：${d.error ?? r.status}`); return d; }
+    setMsg("已完成。");
+    if (d.codes) setCodes(d.codes);
+    load(tab);
+    return d;
+  };
+
+  if (err === "admin_not_configured") return (
+    <div className="page narrow"><h1>管理後台</h1>
+      <p className="notice">管理後台尚未啟用：請在 Vercel 環境變數設定 ADMIN_EMAILS（管理員 email，逗號分隔），
+        可選 SUPPORT_EMAILS（客服）、READONLY_EMAILS（唯讀），重新部署後以該帳號登入即可使用。</p>
+      <Link className="btn" href="/login">前往登入</Link></div>);
+  if (err === "login_required") return (
+    <div className="page narrow"><h1>管理後台</h1><p className="notice">請先登入管理員帳號。</p>
+      <Link className="btn gold" href="/login">登入</Link></div>);
+  if (err === "forbidden") return (
+    <div className="page narrow"><h1>管理後台</h1>
+      <p className="notice">此帳號不在管理員白名單內（403）。</p></div>);
+
+  const role = data?.role ?? "";
+  const canWrite = role === "admin" || role === "support";
+  const isAdmin = role === "admin";
+
+  return (
+    <div className="page wide">
+      <span className="eyebrow">Admin · CRM + ERP</span>
+      <h1>管理後台</h1>
+      <p className="lede">{data?.email ?? ""} · 角色：
+        {role === "admin" ? "管理員" : role === "support" ? "客服" : role === "readonly" ? "唯讀" : "—"}
+        。隱私紅線：後台只看聚合與營運資料，看不到禮物明文與領取碼。</p>
+      <div className="admin-tabs">
+        {TABS.map(([k, label]) => (
+          <button key={k} className={tab === k ? "chip active" : "chip"} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </div>
+      {msg && <p className="member-msg" role="status">{msg}</p>}
+      {err && <p className="error">{err}</p>}
+      {!data && !err && <p>載入中…</p>}
+
+      {tab === "dashboard" && data?.stats && (
+        <>
+          <div className="admin-grid">
+            {[["使用者", data.stats.users], ["禮物總數", data.stats.gifts], ["已領取", data.stats.claimed],
+              ["專屬一人禮物", data.stats.exclusive], ["回覆", data.stats.replies],
+              ["企業詢價", data.stats.inquiries], ["待處理檢舉", data.stats.reports],
+              ["意願登記", data.stats.intents], ["排程待寄", data.stats.scheduled],
+              ["兌換碼已兌換", `${data.stats.redeemUsed}/${data.stats.redeemTotal}`],
+              ["營收 NT$", data.revenue]].map(([k, v]) => (
+              <div className="admin-stat" key={String(k)}><span>{k}</span><strong>{String(v)}</strong></div>
+            ))}
+          </div>
+          {data.note && <p className="notice">{data.note}</p>}
+          <h2>企業管道階段</h2>
+          <p>{(data.stages ?? []).map((s: Any) => `${STAGE_LABELS[s.stage] ?? s.stage}：${s.n}`).join(" · ") || "尚無詢價"}</p>
+          <h2>盲盒獎池庫存</h2>
+          <p>{(data.blind ?? []).map((b: Any) => `${b.rarity}：${b.stock}/${b.total}`).join(" · ")}</p>
+        </>
+      )}
+
+      {tab === "crm" && data?.customers && (
+        <>
+          <p className="privacy-note">客戶來自分群：會員／企業詢價／意願登記。標籤與分群可編輯；
+            寄信範本{data.emailConfigured ? "已啟用（Resend）" : "未啟用（RESEND_API_KEY 未設定）"}。</p>
+          <div className="admin-scroll"><table className="admin-table"><thead>
+            <tr><th>客戶</th><th>來源</th><th>標籤／分群</th><th>操作</th></tr></thead>
+            <tbody>{data.customers.map((c: Any) => (
+              <tr key={c.email}><td>{c.name}<br /><small>{c.email}</small></td><td>{c.source}</td>
+                <td>{c.tags || "—"}{c.segment ? ` · ${c.segment}` : ""}</td>
+                <td>{canWrite && <>
+                  <button className="btn small ghost" onClick={() => {
+                    const tags = prompt("標籤（逗號分隔）", c.tags ?? ""); if (tags === null) return;
+                    const segment = prompt("分群", c.segment ?? "") ?? "";
+                    act({ action: "crm-tags", email: c.email, tags, segment, note: c.note ?? "" });
+                  }}>標籤</button>{" "}
+                  <button className="btn small ghost" onClick={() => {
+                    const note = prompt("跟進紀錄"); if (!note) return;
+                    const remind = prompt("提醒日期（YYYY-MM-DD，可留空）") ?? "";
+                    act({ action: "followup-add", email: c.email, note, remindAt: remind || null });
+                  }}>跟進</button>{" "}
+                  <button className="btn small ghost" disabled={!data.emailConfigured}
+                    onClick={() => act({ action: "email-send", to: c.email, template: "followup" })}>寄跟進信</button>
+                </>}</td></tr>
+            ))}</tbody></table></div>
+          <h2>待跟進提醒</h2>
+          {(data.followups ?? []).length === 0 ? <p>沒有待跟進事項。</p> : (
+            <ul>{data.followups.map((f: Any) => (
+              <li key={f.id}>{f.email}：{f.note}
+                {f.remind_at ? `（提醒 ${new Date(f.remind_at).toLocaleDateString("zh-TW")}）` : ""}
+                {canWrite && <button className="btn small ghost" onClick={() => act({ action: "followup-done", id: f.id })}>完成</button>}
+              </li>))}</ul>)}
+        </>
+      )}
+
+      {tab === "inquiries" && data?.inquiries && (
+        <div className="admin-scroll"><table className="admin-table"><thead>
+          <tr><th>公司／聯絡人</th><th>數量／需求</th><th>階段</th><th>操作</th></tr></thead>
+          <tbody>{data.inquiries.map((i: Any) => (
+            <tr key={i.id}><td>{i.company}<br /><small>{i.contact_name} · {i.contact}</small></td>
+              <td>{i.quantity}<br /><small>{i.needs}</small></td>
+              <td>{STAGE_LABELS[i.stage] ?? i.stage}</td>
+              <td>{canWrite && <select value={i.stage} onChange={(e) =>
+                act({ action: "inquiry-stage", id: i.id, stage: e.target.value })}>
+                {INQUIRY_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
+              </select>}</td></tr>
+          ))}</tbody></table></div>
+      )}
+
+      {tab === "users" && data?.users && (
+        <div className="admin-scroll"><table className="admin-table"><thead>
+          <tr><th>使用者</th><th>註冊</th><th>狀態</th><th>操作</th></tr></thead>
+          <tbody>{data.users.map((u: Any) => (
+            <tr key={u.id}><td>{u.name ?? ""}<br /><small>{u.email}</small></td>
+              <td>{u.created_at ? new Date(u.created_at).toLocaleDateString("zh-TW") : ""}</td>
+              <td>{u.disabled ? "已停用" : "正常"}</td>
+              <td>{isAdmin && <button className={u.disabled ? "btn small" : "btn small danger"}
+                onClick={() => act({ action: u.disabled ? "user-enable" : "user-disable", userId: u.id, target: u.email })}>
+                {u.disabled ? "啟用" : "停用"}</button>}</td></tr>
+          ))}</tbody></table></div>
+      )}
+
+      {tab === "orders" && data?.orders && (
+        <>
+          <p className="notice">{data.paymentEnabled ? "金流已開通。" :
+            "金流尚未開通：訂單以兌換碼與手動訂單先行，營收誠實顯示。"}</p>
+          <p>已付訂單營收：NT${data.revenue?.total ?? 0}（{data.revenue?.n ?? 0} 筆）</p>
+          <h2>兌換碼庫存</h2>
+          <p>{(data.redeem ?? []).map((r: Any) =>
+            `${r.tier}${r.batch ? `/${r.batch}` : ""}：已兌換 ${r.redeemed}/${r.total}`).join(" · ") || "尚無兌換碼"}</p>
+          {isAdmin && <form className="studio-form" onSubmit={(e) => {
+            e.preventDefault(); const f = new FormData(e.currentTarget);
+            act({ action: "redeem-generate", tier: f.get("tier"), count: Number(f.get("count")), batch: f.get("batch") });
+          }}>
+            <label>批次產生兌換碼
+              <span className="copy-row">
+                <select name="tier"><option value="dynamic">動態 49</option>
+                  <option value="interactive">互動 99</option><option value="world">沉浸 199</option>
+                  <option value="pass">月卡通行證</option></select>
+                <input name="count" type="number" defaultValue={10} min={1} max={500} />
+                <input name="batch" placeholder="批次名" />
+                <button className="btn gold small" type="submit">產生</button>
+              </span></label>
+          </form>}
+          {codes.length > 0 && <p className="notice">新兌換碼（只顯示這次，請存好）：<br />{codes.join("\n")}</p>}
+          <h2>訂單</h2>
+          {isAdmin && <form className="studio-form" onSubmit={(e) => {
+            e.preventDefault(); const f = new FormData(e.currentTarget);
+            act({ action: "order-create", email: f.get("email"), item: f.get("item"),
+              amount: Number(f.get("amount")), status: f.get("status"), source: "manual" });
+          }}>
+            <label>手動訂單（線下成交登記）
+              <span className="copy-row">
+                <input name="email" placeholder="客戶 email" /><input name="item" placeholder="品項" />
+                <input name="amount" type="number" placeholder="金額" />
+                <select name="status"><option value="pending">待付</option>
+                  <option value="paid">已付</option><option value="cancelled">取消</option></select>
+                <button className="btn gold small" type="submit">新增</button>
+              </span></label>
+          </form>}
+          <div className="admin-scroll"><table className="admin-table"><thead>
+            <tr><th>客戶</th><th>品項</th><th>金額</th><th>狀態／來源</th></tr></thead>
+            <tbody>{data.orders.map((o: Any) => (
+              <tr key={o.id}><td>{o.email}</td><td>{o.item}</td><td>NT${o.amount}</td>
+                <td>{o.status} · {o.source}</td></tr>))}</tbody></table></div>
+        </>
+      )}
+
+      {tab === "erp" && data?.pricing && (
+        <>
+          <h2>商品與定價</h2>
+          <p>商品共 {data.productCount} 款。定價：{Object.entries(data.pricing.tiers)
+            .map(([k, v]) => `${(v as Any).label} NT$${(v as Any).price}`).join(" · ")}
+            {data.pricing.launchFree ? "（首發免費體驗中）" : ""}</p>
+          {isAdmin && <form className="studio-form" onSubmit={(e) => {
+            e.preventDefault(); const f = new FormData(e.currentTarget);
+            act({ action: "pricing-set", key: f.get("key"), value: f.get("value") });
+          }}>
+            <label>定價參數覆寫（存 DB，套用需部署）
+              <span className="copy-row"><input name="key" placeholder="例 dynamic" />
+                <input name="value" placeholder="例 59" />
+                <button className="btn gold small" type="submit">儲存</button></span></label>
+          </form>}
+          <p>{(data.overrides ?? []).map((o: Any) => `${o.key}=${o.value}（${o.updated_by}）`).join(" · ")}</p>
+          <h2>盲盒獎池庫存</h2>
+          <div className="admin-scroll"><table className="admin-table"><thead>
+            <tr><th>獎品</th><th>稀有度</th><th>庫存</th><th>操作</th></tr></thead>
+            <tbody>{(data.blind ?? []).map((b: Any) => (
+              <tr key={b.id}><td>{b.name}</td><td>{b.rarity}</td><td>{b.stock}/{b.total}</td>
+                <td>{isAdmin && <>
+                  <button className="btn small ghost" onClick={() => act({ action: "blind-adjust", id: b.id, delta: 10 })}>+10</button>{" "}
+                  <button className="btn small ghost" onClick={() => act({ action: "blind-adjust", id: b.id, delta: -1 })}>-1</button>
+                </>}</td></tr>))}</tbody></table></div>
+          <h2>活動管理</h2>
+          {isAdmin && <form className="studio-form" onSubmit={(e) => {
+            e.preventDefault(); const f = new FormData(e.currentTarget);
+            act({ action: "event-upsert", title: f.get("title"), startsAt: f.get("startsAt") || null,
+              endsAt: f.get("endsAt") || null, note: f.get("note") });
+          }}>
+            <label>新增活動<span className="copy-row">
+              <input name="title" placeholder="活動名稱" required />
+              <input name="startsAt" type="date" /><input name="endsAt" type="date" />
+              <input name="note" placeholder="備註" />
+              <button className="btn gold small" type="submit">新增</button></span></label>
+          </form>}
+          <ul>{(data.events ?? []).map((e: Any) => (
+            <li key={e.id}>{e.title} {e.active ? "（進行中）" : "（停用）"} {e.note}
+              {isAdmin && <button className="btn small ghost"
+                onClick={() => act({ action: "event-upsert", id: e.id, title: e.title, active: !e.active, note: e.note })}>
+                {e.active ? "停用" : "啟用"}</button>}</li>))}</ul>
+          <h2>商品列表（前 60）</h2>
+          <p>{(data.products ?? []).map((p: Any) => p.name).join("、")}</p>
+        </>
+      )}
+
+      {tab === "reports" && data?.reports && (
+        <div className="admin-scroll"><table className="admin-table"><thead>
+          <tr><th>禮物</th><th>原因</th><th>狀態</th><th>操作</th></tr></thead>
+          <tbody>{data.reports.map((r: Any) => (
+            <tr key={r.id}><td><small>{r.gift_id}</small></td><td>{r.reason}</td><td>{r.status}</td>
+              <td>{canWrite && r.status === "pending" && <>
+                <button className="btn small" onClick={() => act({ action: "report-resolve", id: r.id, giftId: r.gift_id, revokeGift: true })}>
+                  撤銷禮物並結案</button>{" "}
+                <button className="btn small ghost" onClick={() => act({ action: "report-resolve", id: r.id, status: "dismissed" })}>
+                  駁回</button></>}</td></tr>
+          ))}</tbody></table></div>
+      )}
+
+      {tab === "audit" && data?.audit && (
+        <div className="admin-scroll"><table className="admin-table"><thead>
+          <tr><th>時間</th><th>操作者</th><th>動作</th><th>對象</th></tr></thead>
+          <tbody>{data.audit.map((x: Any, i: number) => (
+            <tr key={i}><td>{new Date(x.at).toLocaleString("zh-TW")}</td>
+              <td>{x.actor_email}（{x.role}）</td><td>{x.action}</td><td>{x.target}</td></tr>
+          ))}</tbody></table></div>
+      )}
+    </div>
+  );
+}
