@@ -50,8 +50,20 @@ export const auth = betterAuth({
     ? memoryAdapter(memoryDb)
     : new Pool({ connectionString: cleanEnv("DATABASE_URL") || "postgres://invalid" }),
   emailAndPassword: { enabled: false }, // 不存密碼
+  // 明確信任正式網域與 vercel.app，callback 一律回同一環境完成登入
+  trustedOrigins: ["https://habitat.snowrealm.pet", "https://snowrealm-habitat.vercel.app"],
+  advanced: {
+    // cookie 跨子網域共享（habitat 與其他 snowrealm.pet 子站同一 session），
+    // SameSite=Lax 讓 Google OAuth 頂層導回時帶得回 cookie
+    crossSubDomainCookies: { enabled: true, domain: ".snowrealm.pet" },
+    defaultCookieAttributes: { sameSite: "lax", secure: true, httpOnly: true },
+  },
   socialProviders: googleConfigured
-    ? { google: { clientId: cleanEnv("GOOGLE_CLIENT_ID")!, clientSecret: cleanEnv("GOOGLE_CLIENT_SECRET")! } }
+    ? { google: {
+        clientId: cleanEnv("GOOGLE_CLIENT_ID")!, clientSecret: cleanEnv("GOOGLE_CLIENT_SECRET")!,
+        // 每次明確選帳號，避免用到瀏覽器預設的另一個 Google 帳號
+        prompt: "select_account",
+      } }
     : {},
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 天

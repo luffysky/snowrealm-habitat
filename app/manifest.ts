@@ -16,5 +16,10 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // 不劫持連結：避免 Android 把 OAuth callback / 登入連結自動開去 PWA，
+    // 造成 web 與 PWA session 分家、選了帳號又要重選。
+    // @ts-expect-error handle_links 尚不在 Next 型別內
+    handle_links: "not-preferred",
+    launch_handler: { client_mode: "navigate-existing" },
   };
 }

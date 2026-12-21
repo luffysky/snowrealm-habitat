@@ -13,10 +13,26 @@ const DISMISS_DAYS = 14;
 export default function Pwa() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
+  const [updated, setUpdated] = useState(false);
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      let reloading = false;
+      // 新 SW 接管後自動重整一次，PWA 與 web 同步新版
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (reloading) return; reloading = true;
+        setUpdated(true);
+        setTimeout(() => window.location.reload(), 1200);
+      });
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          reg.update().catch(() => {});
+          const check = () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); };
+          document.addEventListener("visibilitychange", check);
+          const timer = setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+          return () => { document.removeEventListener("visibilitychange", check); clearInterval(timer); };
+        })
+        .catch(() => {});
     }
     const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
     if (Date.now() - dismissedAt < DISMISS_DAYS * 864e5) return;
@@ -31,6 +47,11 @@ export default function Pwa() {
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);
   }, []);
 
+  if (updated) return (
+    <div className="pwa-hint" role="status"><div>
+      <strong>新版已更新</strong><span>正在重新整理到最新版…</span></div>
+      <button className="btn small" onClick={() => window.location.reload()}>立即更新</button>
+    </div>);
   if (!show || !deferred) return null;
   const dismiss = () => {
     localStorage.setItem(DISMISS_KEY, String(Date.now()));

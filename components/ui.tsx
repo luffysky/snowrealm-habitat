@@ -120,7 +120,8 @@ export function Footer() {
           <Link href="/support">客服</Link>
         </div>
       </div>
-      <p className="footer-note">© 2026 SnowRealm 造界所 · 聖誕首發免費體驗中，正式收費待金流開通，目前不會收取任何費用。</p>
+      <p className="footer-note">© 2026 SnowRealm 造界所 · 聖誕首發免費體驗中，正式收費待金流開通，目前不會收取任何費用。
+        <br /><small>版本 {process.env.NEXT_PUBLIC_BUILD_ID ?? "dev"}</small></p>
     </footer>
   );
 }

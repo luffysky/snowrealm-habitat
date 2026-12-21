@@ -21,6 +21,10 @@ export function LoginClient() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [legalDoc, setLegalDoc] = useState<LegalDocKey | null>(null);
+  const [standalone, setStandalone] = useState(false);
+  useEffect(() => {
+    setStandalone(window.matchMedia("(display-mode: standalone)").matches);
+  }, []);
 
   async function magic(e: React.FormEvent) {
     e.preventDefault();
@@ -41,7 +45,10 @@ export function LoginClient() {
   async function google() {
     if (!agree) { setMsg("請先勾選同意隱私政策與服務條款。"); return; }
     localStorage.setItem("habitat-consent-pending", "1");
-    await authClient.signIn.social({ provider: "google", callbackURL: "/account" });
+    await authClient.signIn.social({
+      provider: "google",
+      callbackURL: `/account?intent=${standalone ? "pwa" : "web"}`,
+    });
   }
 
   return (
@@ -56,6 +63,11 @@ export function LoginClient() {
           <p className="notice" role="status">會員系統尚未啟用（資料庫尚未配置），目前無法登入；訪客功能完全不受影響。</p>
         )}
         {status?.testMode && <p className="notice">測試模式：魔法連結不會真的寄信。</p>}
+        <p className="privacy-note">
+          {standalone
+            ? "你正在 App（PWA）內登入：選完 Google 帳號會回到這個 App 完成，不用切回瀏覽器。"
+            : "你正在瀏覽器登入：選完 Google 帳號會回到這個瀏覽器分頁完成。若中途被自動打開 App，請回來這個分頁，登入狀態以這裡為準。"}
+        </p>
         <form className="login-form" onSubmit={magic}>
           <label className="login-field">
             <span><Mail size={16} /> Email</span>

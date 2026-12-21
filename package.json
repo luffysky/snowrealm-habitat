@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "test": "node --test tests/*.test.mjs",
-    "prebuild": "node scripts/decode-assets.mjs",
+    "prebuild": "node scripts/decode-assets.mjs && node scripts/gen-sw.mjs",
     "predev": "node scripts/decode-assets.mjs"
   },
   "engines": {
