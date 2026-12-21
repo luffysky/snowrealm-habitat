@@ -1,7 +1,7 @@
 /* SnowRealm Habitat service worker — generated at build, do not edit.
    Pages: network-first (no-store). Hashed static: cache-first.
    Unhashed assets: stale-while-revalidate. Private/API: never cached. */
-const VERSION = "habitat-build-20261221025208";
+const VERSION = "habitat-build-20261221030708";
 const STATIC_CACHE = VERSION + "-static";
 const PAGE_CACHE = VERSION + "-pages";
 const PRECACHE = ["/", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];

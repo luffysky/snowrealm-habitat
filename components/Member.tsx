@@ -16,6 +16,7 @@ function useStatus() {
 
 export function LoginClient() {
   const status = useStatus();
+  const { data: session, isPending: sessionPending } = useSession();
   const [email, setEmail] = useState("");
   const [agree, setAgree] = useState(false);
   const [msg, setMsg] = useState("");
@@ -25,6 +26,12 @@ export function LoginClient() {
   useEffect(() => {
     setStandalone(window.matchMedia("(display-mode: standalone)").matches);
   }, []);
+  const loggedInEmail = session?.user?.email ?? status?.user?.email ?? "";
+  useEffect(() => {
+    if (!loggedInEmail) return;
+    const t = setTimeout(() => { location.replace("/account"); }, 900);
+    return () => clearTimeout(t);
+  }, [loggedInEmail]);
 
   async function magic(e: React.FormEvent) {
     e.preventDefault();
@@ -59,6 +66,20 @@ export function LoginClient() {
         <p className="lede">不註冊也能做卡送卡。登入後可跨裝置收藏與同步；禮物仍以領取碼加密，帳號被盜也解不開你的禮物。</p>
       </div>
       <section className="login-card">
+        {loggedInEmail ? (
+          <>
+            <p className="success" role="status">
+              <Check size={16} /> 已登入：{session?.user?.name || loggedInEmail}
+              <br /><small>{loggedInEmail}，正在前往會員中心…</small>
+            </p>
+            <div className="login-alt">
+              <Link className="btn gold" href="/account">進會員中心</Link>
+              <button className="btn ghost" onClick={async () => { await signOut(); location.reload(); }}>
+                <LogOut size={16} /> 登出換帳號
+              </button>
+            </div>
+          </>
+        ) : sessionPending && !status ? <p>檢查登入狀態中…</p> : (<>
         {status && !status.configured && (
           <p className="notice" role="status">會員系統尚未啟用（資料庫尚未配置），目前無法登入；訪客功能完全不受影響。</p>
         )}
@@ -89,6 +110,7 @@ export function LoginClient() {
           <button type="button" className="legal-inline-link" onClick={() => setLegalDoc("cookies")}>Cookie 說明</button>
           <button type="button" className="legal-inline-link" onClick={() => setLegalDoc("copyright")}>版權與檢舉</button>
         </p>
+        </>)}
       </section>
       <LegalModal doc={legalDoc} onSelect={setLegalDoc} onClose={() => setLegalDoc(null)} />
     </div>

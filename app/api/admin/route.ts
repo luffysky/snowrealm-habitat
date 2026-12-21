@@ -297,6 +297,22 @@ export async function POST(req: NextRequest) {
       if (!r.length) return NextResponse.json({ ok: false, error: "already_refunded" }, { status: 409 });
       return done({ refundId: r[0].id });
     }
+    case "payment-refund": {
+      // 退款：先標記訂單 refunded + 收入沖銷；向金流商申請退款需憑證，
+      // 未設定時誠實回報需至金流後台手動退款，不假裝已退。
+      const rows = await sql`SELECT * FROM habitat_payment_orders WHERE id=${String(body.orderId ?? "")}`.catch(() => []);
+      const order = rows[0];
+      if (!order) return NextResponse.json({ ok: false, error: "order_not_found" }, { status: 404 });
+      if (order.status !== "paid") return NextResponse.json({ ok: false, error: "not_paid" }, { status: 409 });
+      await sql`UPDATE habitat_payment_orders SET status='refunded' WHERE id=${order.id}`;
+      await sql`INSERT INTO habitat_revenue_entries
+          (channel, external_id, dedupe_key, gross, fee, net, currency, occurred_at, item, note, source, status, created_by)
+          VALUES ('other', ${order.id}, ${`pay-refund:${order.id}`}, ${-Number(order.amount)}, 0,
+            ${-Number(order.amount)}, 'TWD', CURRENT_DATE, ${order.tier},
+            ${`${order.provider} 退款沖銷`}, 'manual', 'refunded', ${a.email})
+          ON CONFLICT (dedupe_key) DO NOTHING`.catch(() => {});
+      return done({ note: `訂單已標記退款並沖銷收入；請至 ${order.provider} 商家後台完成實際退款（API 退款需商家憑證與權限開通）。` });
+    }
     case "etsy-sync": {
       if (!cleanEnv("ETSY_API_KEY")) {
         return NextResponse.json({ ok: false, error: "etsy_not_configured",

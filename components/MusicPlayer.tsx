@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronUp, Minus, Music, Pause, Play, SkipBack, SkipForward, Trash2, Upload, X } from "lucide-react";
+import { Minus, Music, Pause, Play, SkipBack, SkipForward, Trash2, Upload, X } from "lucide-react";
 import { musicTracks, musicCategories } from "@/lib/music";
 import { addMediaFile, mediaList, mediaDelete, formatBytes, type MediaItem } from "@/lib/media-library";
 import {
@@ -83,34 +83,73 @@ export default function GlobalPlayer() {
   const player = usePlayer();
   const [closed, setClosed] = useState(false);
   const [minimized, setMinimized] = useState(false);
-  useEffect(() => { try { setClosed(localStorage.getItem("habitat-player-closed") === "1"); } catch { /* ignore */ } }, []);
-  // 有新歌播放時自動展開（同步顯示正在播的歌）
-  useEffect(() => { if (player.playing) { setClosed(false); } }, [player.id, player.playing]);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    try {
+      setClosed(localStorage.getItem("habitat-player-closed") === "1");
+      setMinimized(localStorage.getItem("habitat-player-min") === "1");
+      const p = JSON.parse(localStorage.getItem("habitat-player-pos") || "null");
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) setPos(p);
+    } catch { /* ignore */ }
+  }, []);
+  useEffect(() => { if (player.playing) setClosed(false); }, [player.id, player.playing]);
   const close = () => {
     pausePlayer(); setClosed(true);
     try { localStorage.setItem("habitat-player-closed", "1"); } catch { /* ignore */ }
   };
   const reopen = () => {
     setClosed(false); setMinimized(false);
-    try { localStorage.removeItem("habitat-player-closed"); } catch { /* ignore */ }
+    try { localStorage.removeItem("habitat-player-closed"); localStorage.removeItem("habitat-player-min"); } catch { /* ignore */ }
   };
+  const setMin = (v: boolean) => {
+    setMinimized(v);
+    try { localStorage.setItem("habitat-player-min", v ? "1" : "0"); } catch { /* ignore */ }
+  };
+  // 浮動拖曳：window 層級 pointer 監聽（觸控/滑鼠通用），放開吸附邊緣並記住位置
+  const startDrag = (e: React.PointerEvent, onTap?: () => void) => {
+    const el = (e.currentTarget as HTMLElement).closest(".global-player,.player-ball") as HTMLElement | null;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const dx = e.clientX - r.left, dy = e.clientY - r.top, sx = e.clientX, sy = e.clientY;
+    let moved = false, last = { x: r.left, y: r.top };
+    const move = (ev: PointerEvent) => {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) moved = true;
+      last = {
+        x: Math.min(Math.max(4, ev.clientX - dx), window.innerWidth - el.offsetWidth - 4),
+        y: Math.min(Math.max(4, ev.clientY - dy), window.innerHeight - el.offsetHeight - 4),
+      };
+      setPos(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (!moved) { onTap?.(); return; }
+      const snapped = { x: last.x + el.offsetWidth / 2 < window.innerWidth / 2 ? 8 : window.innerWidth - el.offsetWidth - 8, y: last.y };
+      setPos(snapped);
+      try { localStorage.setItem("habitat-player-pos", JSON.stringify(snapped)); } catch { /* ignore */ }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const style: React.CSSProperties = pos
+    ? { left: pos.x, top: pos.y, bottom: "auto", transform: "none" } : {};
   if (closed) return (
     <button className="player-reopen" aria-label="開啟音樂播放器" onClick={reopen}><Music size={18} /></button>
   );
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   if (minimized) return (
-    <div className="global-player minimized" aria-label="音樂播放器（已最小化）">
-      <Music size={16} /><span className="player-title">{player.name}</span>
-      <button aria-label={player.playing ? "暫停" : "播放"} onClick={() => togglePlayer()}>
-        {player.playing ? <Pause size={18} /> : <Play size={18} />}</button>
-      <button aria-label="展開播放器" onClick={() => setMinimized(false)}><ChevronUp size={18} /></button>
-      <button aria-label="關閉音樂" onClick={close}><X size={18} /></button>
-    </div>
+    <button className={`player-ball${player.playing ? " playing" : ""}`} style={style}
+      aria-label={`音樂播放器：${player.name}，點按展開，可拖曳`}
+      onPointerDown={(e) => startDrag(e, () => setMin(false))} onClick={(e) => e.preventDefault()}>
+      <Music size={24} className={player.playing ? "ball-spin" : ""} />
+    </button>
   );
   return (
-    <div className="global-player" aria-label="音樂播放器">
+    <div className="global-player" style={style} aria-label="音樂播放器">
       <span className="player-progress" style={{ width: `${Math.round(player.progress * 100)}%` }} aria-hidden="true" />
-      <Music size={18} />
+      <span className="player-drag" aria-label="拖曳移動播放器" role="button"
+        onPointerDown={(e) => startDrag(e)}>
+        <Music size={18} /></span>
       <Link href="/music" className="player-title">{player.name}
         <small>{player.category}{player.duration ? ` · ${fmt(player.currentTime)}/${fmt(player.duration)}` : ""}</small>
       </Link>
@@ -120,7 +159,7 @@ export default function GlobalPlayer() {
       <button aria-label="下一首" onClick={() => nextTrack(1)}><SkipForward size={18} /></button>
       <input className="player-seek" type="range" min={0} max={100} value={Math.round(player.progress * 100)}
         aria-label="播放進度" onChange={(e) => seekPlayer(Number(e.target.value) / 100)} />
-      <button aria-label="最小化播放器" onClick={() => setMinimized(true)}><Minus size={18} /></button>
+      <button aria-label="縮小成音樂球" onClick={() => setMin(true)}><Minus size={18} /></button>
       <button aria-label="關閉音樂" onClick={close}><X size={18} /></button>
     </div>
   );

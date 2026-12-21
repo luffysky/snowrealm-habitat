@@ -8,11 +8,15 @@ import type { Product } from "@/lib/products";
 import { getPlayerState, subscribePlayer, toggleTrack, pausePlayer } from "@/lib/player-store";
 import { productPriceText, currencies, currencyForLang } from "@/lib/pricing";
 import { localized } from "@/lib/localize";
+import { useSession } from "@/lib/auth-client";
 
 export function Nav() {
   const { t, lang, setLang } = useLang();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { data: session } = useSession();
+  const user = session?.user;
+  const initial = (user?.name || user?.email || "").trim().charAt(0).toUpperCase();
   useEffect(() => { setOpen(false); }, [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -57,11 +61,11 @@ export function Nav() {
         {links.map((l) => (
           <Link key={l.href} href={l.href} className={isActive(l.href) ? "active" : ""} aria-current={isActive(l.href) ? "page" : undefined}>{l.label}</Link>
         ))}
-        <Link href="/account" aria-label={t("account")} className={isActive("/account") || isActive("/login") ? "active" : ""}><User size={18} /></Link>
+        <Link href={user ? "/account" : "/login"} aria-label={user ? `會員中心 ${user.email}` : t("login")} title={user?.email ?? ""} className={isActive("/account") || isActive("/login") ? "active" : ""}>{user ? <span className="nav-avatar">{initial}</span> : <User size={18} />}</Link>
         {langSelect}
       </nav>
       <div className="nav-mobile-actions">
-        <Link href="/login" aria-label={t("login")} className="nav-icon-btn"><User size={20} /></Link>
+        <Link href={user ? "/account" : "/login"} aria-label={user ? `會員中心 ${user.email}` : t("login")} className="nav-icon-btn">{user ? <span className="nav-avatar">{initial}</span> : <User size={20} />}</Link>
         <button type="button" className="nav-icon-btn" aria-label={open ? "關閉選單" : "開啟選單"} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? <X size={22} /> : <Menu size={22} />}
         </button>
@@ -71,7 +75,7 @@ export function Nav() {
           {links.map((l) => (
             <Link key={l.href} href={l.href} className={isActive(l.href) ? "active" : ""} aria-current={isActive(l.href) ? "page" : undefined} onClick={() => setOpen(false)}>{l.label}</Link>
           ))}
-          <Link href="/login" className={isActive("/login") || isActive("/account") ? "active" : ""} onClick={() => setOpen(false)}>{t("login")}</Link>
+          <Link href={user ? "/account" : "/login"} className={isActive("/login") || isActive("/account") ? "active" : ""} onClick={() => setOpen(false)}>{user ? `會員中心（${user.email}）` : t("login")}</Link>
           <div className="mobile-menu-lang">{langSelect}</div>
         </nav>
       </div>

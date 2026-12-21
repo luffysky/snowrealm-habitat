@@ -45,3 +45,12 @@ test("webhook 正規化：Gumroad cents 與退款", () => {
   const r = webhookEntry("payhip", { amount: 3.99, currency: "USD", id: "P1", event: "refund" });
   assert.equal(r.entry.gross, -3.99); assert.equal(r.entry.status, "refunded");
 });
+
+import { parseGumroadVerify } from "../lib/gumroad.mjs";
+test("Gumroad verify：成功/退款/爭議/無效", () => {
+  const ok = parseGumroadVerify({ success: true, uses: 0, purchase: { sale_id: "S1", price: 399, currency: "usd", email: "a@b.c" } });
+  assert.equal(ok.ok, true); assert.equal(ok.priceCents, 399);
+  assert.equal(parseGumroadVerify({ success: true, purchase: { refunded: true } }).ok, false);
+  assert.equal(parseGumroadVerify({ success: true, purchase: { disputed: true } }).ok, false);
+  assert.equal(parseGumroadVerify({ success: false }).ok, false);
+});

@@ -768,3 +768,12 @@ label.btn{flex-wrap:nowrap;white-space:nowrap}
 .panorama-warn{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:8;background:rgba(122,32,48,.92);color:#fff8ec;padding:.45rem .8rem;border-radius:10px;font-size:.8rem;max-width:88%;text-align:center}
 .panorama-expand{position:absolute;inset:0;z-index:20;background:rgba(10,20,16,.88);display:grid;place-items:center;padding:1rem}
 .panorama-expand img,.panorama-expand video{max-width:100%;max-height:100%;border-radius:12px;border:4px solid #c9a45c}
+.nav-avatar{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#24443a;font-weight:800;font-size:13px}
+.login-page{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.player-drag{display:grid;place-items:center;min-width:36px;min-height:36px;cursor:grab;touch-action:none}
+.player-drag:active{cursor:grabbing}
+.player-ball{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;width:56px;height:56px;border-radius:50%;border:1px solid rgba(232,207,158,.6);background:rgba(28,54,43,.96);color:#e8cf9e;display:grid;place-items:center;box-shadow:0 10px 26px rgba(0,0,0,.35);cursor:grab;touch-action:none}
+.player-ball.playing{box-shadow:0 0 0 4px rgba(232,207,158,.25),0 10px 26px rgba(0,0,0,.35)}
+.ball-spin{animation:ball-spin 3.2s linear infinite}
+@keyframes ball-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ball-spin{animation:none}}
