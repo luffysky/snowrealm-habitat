@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 import { useLang, langLabels, Lang } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
 import { createMusicPlayer } from "@/lib/music";
-import { productPriceText } from "@/lib/pricing";
+import { productPriceText, currencies, currencyForLang } from "@/lib/pricing";
+import { localized } from "@/lib/localize";
 
 export function Nav() {
   const { t, lang, setLang } = useLang();
@@ -121,20 +122,20 @@ export function Footer() {
 }
 
 export function ProductCard({ product }: { product: Product }) {
-  const { t } = useLang();
+  const { t, lang } = useLang(); const L=localized(product,lang); const cur=currencies[currencyForLang(lang)];
   return (
     <article className="product-card">
       <Link href={`/product/${product.slug}`} className="product-img">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={product.image} alt={product.name} loading="lazy" />
-        <span className="badge">{product.occasion}</span>
+        <img src={product.image} alt={L.name} loading="lazy" />
+        <span className="badge">{L.occasion}</span>
       </Link>
       <div className="product-body">
-        <span className="eyebrow">{product.series} · {product.kindLabel}</span>
-        <h3>{product.name}</h3>
-        <p>{product.tagline}</p>
+        <span className="eyebrow">{product.series} · {L.kindLabel}</span>
+        <h3>{L.name}</h3>
+        <p>{L.tagline}</p>
         <div className="product-actions">
-          <span className="price free">{productPriceText(product.kind)}</span>
+          <span className="price free">{product.kind==="static"?(lang==="en"?"Free":lang==="zh-CN"?"免费":"免費"):`${lang==="en"?"Launch free · ":"首發免費 · "}${cur.symbol}${cur[product.kind]}`}</span>
           <Link className="btn small" href={`/product/${product.slug}`}>查看商品</Link>
         </div>
       </div>

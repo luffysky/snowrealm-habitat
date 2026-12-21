@@ -1,3 +1,4 @@
+import { cleanEnv, cleanEnvText } from "@/lib/env";
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
@@ -11,12 +12,12 @@ import { writeFileSync } from "node:fs";
 // 不另開外部 Neon 帳號。未配置時 authConfigured=false，UI 誠實顯示未啟用。
 // AUTH_TEST_MODE=1 時用記憶體 adapter + 本機擷取魔法連結，僅供本機 E2E 測試替身。
 
-export const authTestMode = process.env.AUTH_TEST_MODE === "1";
-export const smtpConfigured = Boolean(process.env.RESEND_API_KEY); // 寄信服務：Resend
-export const googleConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-export const authConfigured = authTestMode || Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET);
+export const authTestMode = cleanEnv("AUTH_TEST_MODE") === "1";
+export const smtpConfigured = Boolean(cleanEnv("RESEND_API_KEY")); // 寄信服務：Resend
+export const googleConfigured = Boolean(cleanEnv("GOOGLE_CLIENT_ID") && cleanEnv("GOOGLE_CLIENT_SECRET"));
+export const authConfigured = authTestMode || Boolean(cleanEnv("DATABASE_URL") && cleanEnv("BETTER_AUTH_SECRET"));
 
-const baseURL = process.env.BETTER_AUTH_URL || "http://localhost:3000";
+const baseURL = cleanEnv("BETTER_AUTH_URL") || "http://localhost:3000";
 const rpID = (() => { try { return new URL(baseURL).hostname; } catch { return "localhost"; } })();
 
 async function sendMagicLinkEmail(email: string, url: string) {
@@ -28,9 +29,9 @@ async function sendMagicLinkEmail(email: string, url: string) {
   if (!smtpConfigured) throw new Error("RESEND_API_KEY not configured");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
+    headers: { Authorization: `Bearer ${cleanEnv("RESEND_API_KEY")}`, "content-type": "application/json" },
     body: JSON.stringify({
-      from: process.env.RESEND_FROM || "SnowRealm Habitat <service@snowrealm.pet>",
+      from: cleanEnvText("RESEND_FROM") || "SnowRealm Habitat <service@snowrealm.pet>",
       to: [email],
       subject: "SnowRealm Habitat 登入連結（10 分鐘內有效）",
       text: `點此登入 SnowRealm Habitat 萬物寄居所：\n${url}\n\n連結 10 分鐘內有效且只能用一次。若不是你本人操作，請忽略這封信。`,
@@ -44,13 +45,13 @@ const memoryDb: Record<string, unknown[]> = { user: [], session: [], account: []
 export const auth = betterAuth({
   appName: "SnowRealm Habitat",
   baseURL,
-  secret: process.env.BETTER_AUTH_SECRET || (authTestMode ? "test-mode-secret-not-for-production" : undefined),
+  secret: cleanEnv("BETTER_AUTH_SECRET") || (authTestMode ? "test-mode-secret-not-for-production" : undefined),
   database: authTestMode
     ? memoryAdapter(memoryDb)
-    : new Pool({ connectionString: process.env.DATABASE_URL || "postgres://invalid" }),
+    : new Pool({ connectionString: cleanEnv("DATABASE_URL") || "postgres://invalid" }),
   emailAndPassword: { enabled: false }, // 不存密碼
   socialProviders: googleConfigured
-    ? { google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET! } }
+    ? { google: { clientId: cleanEnv("GOOGLE_CLIENT_ID")!, clientSecret: cleanEnv("GOOGLE_CLIENT_SECRET")! } }
     : {},
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 天

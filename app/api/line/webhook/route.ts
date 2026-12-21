@@ -1,3 +1,4 @@
+import { cleanEnv, cleanEnvText } from "@/lib/env";
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { aiChat, aiConfigured, SUPPORT_KNOWLEDGE } from "@/lib/ai";
@@ -20,8 +21,8 @@ function replyFor(text: string): string | null {
 }
 
 export async function POST(req: NextRequest) {
-  const secret = process.env.LINE_CHANNEL_SECRET;
-  const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
+  const secret = cleanEnv("LINE_CHANNEL_SECRET");
+  const token = cleanEnv("LINE_CHANNEL_ACCESS_TOKEN");
   if (!secret || !token) {
     return NextResponse.json({ error: "line_not_configured" }, { status: 503 });
   }

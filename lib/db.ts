@@ -1,9 +1,10 @@
+import { cleanEnv, cleanEnvText } from "@/lib/env";
 import { neon } from "@neondatabase/serverless";
 
 // Neon PostgreSQL adapter：DATABASE_URL 存在時啟用雲端登記/領取/撤銷，
 // 不存在時回傳 null，API 誠實回報 cloud:false，禮物仍以加密 payload＋領取碼運作。
 export function getDb() {
-  const url = process.env.DATABASE_URL;
+  const url = cleanEnv("DATABASE_URL");
   if (!url) return null;
   return neon(url);
 }

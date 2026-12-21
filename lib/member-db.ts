@@ -1,3 +1,4 @@
+import { cleanEnv, cleanEnvText } from "@/lib/env";
 import { Pool } from "pg";
 import { authTestMode } from "./auth";
 import { makeConsentRecord, auditEntry, POLICY_VERSION } from "./member-core";
@@ -7,8 +8,8 @@ import { makeConsentRecord, auditEntry, POLICY_VERSION } from "./member-core";
 // 禮物領取碼加密與帳號解耦，帳號被盜不能解開禮物。
 let pool: Pool | null = null;
 function getPool() {
-  if (authTestMode || !process.env.DATABASE_URL) return null;
-  pool ??= new Pool({ connectionString: process.env.DATABASE_URL });
+  if (authTestMode || !cleanEnv("DATABASE_URL")) return null;
+  pool ??= new Pool({ connectionString: cleanEnv("DATABASE_URL") });
   return pool;
 }
 

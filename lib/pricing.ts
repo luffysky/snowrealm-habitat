@@ -30,3 +30,6 @@ export function productPriceText(kind: "static" | "dynamic" | "world"): string {
 
 export const pricingNote =
   "聖誕首發免費體驗中；正式定價如上，收費功能待金流開通後啟用，目前不會收取任何費用。";
+export const currencies={TWD:{symbol:"NT$",dynamic:49,interactive:99,world:199,pass:299,blind:49,blind10:399},USD:{symbol:"US$",dynamic:1.99,interactive:3.99,world:6.99,pass:9.99,blind:1.99,blind10:12.99},CNY:{symbol:"¥",dynamic:9.9,interactive:19.9,world:39.9,pass:59.9,blind:9.9,blind10:79.9}} as const;
+export type Currency=keyof typeof currencies;
+export const currencyForLang=(lang:string):Currency=>lang==="en"?"USD":lang==="zh-CN"?"CNY":"TWD";

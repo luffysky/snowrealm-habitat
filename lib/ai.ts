@@ -1,14 +1,15 @@
+import { cleanEnv, cleanEnvText } from "@/lib/env";
 // AI 備援鏈：智譜 → Gemini → Groq。env 未設定誠實停用（回 null，呼叫端用模板/關鍵字）。
 // 隱私：禮物明文不進 AI，只送使用者同意的輸入；客服對話不訓練（各家 API 條款為準）。
 interface Provider { name: string; key?: string; call: (key: string, system: string, user: string) => Promise<string | null> }
 
 const providers: Provider[] = [
   {
-    name: "zhipu", key: process.env.ZHIPU_API_KEY,
+    name: "zhipu", key: cleanEnv("ZHIPU_API_KEY"),
     call: async (key, system, user) => {
       const res = await fetch("https://open.bigmodel.cn/api/paas/v4/chat/completions", {
         method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify({ model: process.env.ZHIPU_MODEL ?? "glm-4-flash", messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+        body: JSON.stringify({ model: cleanEnv("ZHIPU_MODEL") ?? "glm-4-flash", messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
       });
       if (!res.ok) return null;
       const d = await res.json();
@@ -16,9 +17,9 @@ const providers: Provider[] = [
     },
   },
   {
-    name: "gemini", key: process.env.GEMINI_API_KEY,
+    name: "gemini", key: cleanEnv("GEMINI_API_KEY"),
     call: async (key, system, user) => {
-      const model = process.env.GEMINI_MODEL ?? "gemini-2.0-flash";
+      const model = cleanEnv("GEMINI_MODEL") ?? "gemini-2.0-flash";
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: [{ text: user }] }] }),
@@ -29,11 +30,11 @@ const providers: Provider[] = [
     },
   },
   {
-    name: "groq", key: process.env.GROQ_API_KEY,
+    name: "groq", key: cleanEnv("GROQ_API_KEY"),
     call: async (key, system, user) => {
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify({ model: process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile", messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+        body: JSON.stringify({ model: cleanEnv("GROQ_MODEL") ?? "llama-3.3-70b-versatile", messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
       });
       if (!res.ok) return null;
       const d = await res.json();

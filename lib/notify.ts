@@ -1,8 +1,9 @@
+import { cleanEnv, cleanEnvText } from "@/lib/env";
 import { getDb, ensureSchema } from "./db";
 
 // 排程寄送與已開啟通知：Resend 寄信，領取碼永遠不進信件。
 export async function sendEmail(to: string, subject: string, text: string): Promise<boolean> {
-  const key = process.env.RESEND_API_KEY;
+  const key = cleanEnv("RESEND_API_KEY");
   if (!key) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {

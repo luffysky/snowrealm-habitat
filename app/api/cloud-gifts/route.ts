@@ -1,3 +1,4 @@
+import { cleanEnv, cleanEnvText } from "@/lib/env";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, ensureSchema, sha256Hex } from "@/lib/db";
 import { getCloudConfig, R2CipherStore } from "@/lib/cloud-transfer";
@@ -7,7 +8,7 @@ import { getCloudConfig, R2CipherStore } from "@/lib/cloud-transfer";
 // R2 或 Neon 未配置時 configured:false，UI 停用此模式。
 export async function GET() {
   const config = getCloudConfig();
-  const dbReady = Boolean(process.env.DATABASE_URL);
+  const dbReady = Boolean(cleanEnv("DATABASE_URL"));
   return NextResponse.json({
     configured: Boolean(config && dbReady),
     maxCipherBytes: config?.maxCipherBytes ?? 25 * 1024 * 1024,

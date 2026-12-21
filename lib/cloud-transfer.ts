@@ -1,3 +1,4 @@
+import { cleanEnv, cleanEnvText } from "@/lib/env";
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -9,16 +10,16 @@ export interface CloudConfig {
   maxCipherBytes: number; maxGiftsPerDay: number;
 }
 export function getCloudConfig(): CloudConfig | null {
-  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
-  const R2_BUCKET = process.env.R2_BUCKET ?? "snowrealm-habitat-gifts";
+  const R2_ACCOUNT_ID=cleanEnv("R2_ACCOUNT_ID"),R2_ACCESS_KEY_ID=cleanEnv("R2_ACCESS_KEY_ID"),R2_SECRET_ACCESS_KEY=cleanEnv("R2_SECRET_ACCESS_KEY");
+  const R2_BUCKET = cleanEnv("R2_BUCKET") ?? "snowrealm-habitat-gifts";
   if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY) return null;
   return {
     accountId: R2_ACCOUNT_ID, accessKeyId: R2_ACCESS_KEY_ID,
     secretAccessKey: R2_SECRET_ACCESS_KEY, bucket: R2_BUCKET,
     // 密文長期保留至寄件人撤銷/刪除，不自動到期刪除。
     // 容量與數量上限為可設定參數，免費/付費差異待定價確認後調整。
-    maxCipherBytes: Number(process.env.HABITAT_CLOUD_MAX_BYTES ?? 0), // 0 = 不設硬上限（防濫用靠速率/數量）
-    maxGiftsPerDay: Number(process.env.HABITAT_CLOUD_MAX_GIFTS_PER_DAY ?? 50),
+    maxCipherBytes: Number(cleanEnv("HABITAT_CLOUD_MAX_BYTES") ?? 0), // 0 = 不設硬上限（防濫用靠速率/數量）
+    maxGiftsPerDay: Number(cleanEnv("HABITAT_CLOUD_MAX_GIFTS_PER_DAY") ?? 50),
   };
 }
 

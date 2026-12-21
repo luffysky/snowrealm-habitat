@@ -1,6 +1,7 @@
 "use client";
+import { cleanEnv, cleanEnvText } from "@/lib/env";
 // LINE LIFF 整合：NEXT_PUBLIC_LIFF_ID 未設定時誠實停用，非 LINE 環境不壞。
-export const liffId = process.env.NEXT_PUBLIC_LIFF_ID ?? "";
+export const liffId = cleanEnv("NEXT_PUBLIC_LIFF_ID") ?? "";
 export const liffEnabled = Boolean(liffId);
 
 let initPromise: Promise<any | null> | null = null;
