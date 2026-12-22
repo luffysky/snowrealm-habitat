@@ -12,6 +12,7 @@ export interface StickerItem {
   uid: string; type: string; x: number; y: number; // x,y 為 0-100 百分比（中心點）
   scale: number; rotation: number; flip: boolean;
 }
+import type { RichDoc } from "./rich-text";
 export interface CardDesign {
   background: {
     type: "illustration" | "custom" | "video";
@@ -41,6 +42,7 @@ export interface CardDesign {
     anim?: string; // 文字動畫 id（textAnimCatalog）
     animSpeed?: number; // 動畫速度 10-100
     replayAt?: number; // 預覽重播時間戳
+    rich?: RichDoc; // Tiptap 富文字祝福（舊純文字無此欄位，相容）
   };
 }
 

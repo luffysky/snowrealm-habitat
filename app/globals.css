@@ -787,3 +787,26 @@ label.btn{flex-wrap:nowrap;white-space:nowrap}
 .ball-spin{animation:ball-spin 3.2s linear infinite}
 @keyframes ball-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.ball-spin{animation:none}}
+/* 預覽歪版修正：vw 寬度在有 padding 的頁面內會右溢，改以容器 % 為準 */
+.studio-preview,.experience{width:100%;min-width:0;max-width:100%}
+.studio-grid>*{min-width:0}
+.dynamic-stage{width:100%;max-width:100%;overflow:hidden;padding:clamp(24px,6vw,44px) clamp(12px,4vw,18px)}
+.static-card,.dynamic-card-inner{width:min(430px,100%)}
+.envelope{width:min(480px,100%)}
+.envelope.big{width:min(540px,100%)}
+.cabin-stage{width:min(1020px,100%)}
+.effects-canvas,.snow-canvas{position:absolute;inset:0;width:100%!important;height:100%!important;overflow:hidden}
+.design-layers{overflow:hidden}
+/* 長祝福可讀排版：半透明底板＋行距，字級下限在 CardText */
+.design-text-long{background:rgba(16,30,24,.55);border-radius:18px;padding:.9em 1em;backdrop-filter:blur(3px);width:90%}
+.design-text-long p{line-height:1.75}
+.rich-field{display:grid;gap:7px}.rich-label{font-weight:600;color:var(--forest);font-size:15px}
+.rich-editor-body{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 14px;min-height:96px}
+.rich-editor-body .ProseMirror{outline:none;min-height:72px;line-height:1.7}
+.rich-editor-body .ProseMirror p{margin:.3em 0}
+.music-upload{display:grid;gap:10px;margin-top:10px}
+.music-upload-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.music-upload-list li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff}
+.music-upload-list li.active{border-color:var(--gold);background:#fdf9ee}
+.music-upload-name{flex:1;min-width:0;text-align:left;background:none;border:0;font:inherit;font-weight:600;color:var(--forest);cursor:pointer;overflow-wrap:anywhere}
+.music-upload-name small{display:block;font-weight:400;color:var(--muted);font-size:12px}

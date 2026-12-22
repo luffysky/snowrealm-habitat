@@ -137,17 +137,17 @@ export function drawFrame(
   let msgSize = (unit * 0.04 * ts.size) / 100;
   const layout = () => {
     ctx.font = `${msgSize}px ${fontStack(ts.font)}`;
-    const msgLines = wrapText(ctx, data.message, w * 0.84).slice(0, 4);
+    const msgLines = wrapText(ctx, data.message, w * 0.84).slice(0, 6);
     const gap = msgSize * 0.55;
     const heights = [nameSize * 1.35, ...msgLines.map(() => msgSize * 1.5), msgSize * 0.85 * 1.4];
     const totalH = heights.reduce((a, b) => a + b, 0) + gap * 2;
     return { msgLines, gap, heights, totalH };
   };
   let lay = layout();
-  const maxH = h * 0.46;
+  const maxH = h * 0.62;
   if (lay.totalH > maxH) {
     const k = maxH / lay.totalH;
-    nameSize *= k; msgSize *= k; lay = layout();
+    nameSize *= k; msgSize = Math.max(unit * 0.032, msgSize * k); lay = layout();
   }
   // 標題過長縮到塞得下
   ctx.font = `700 ${nameSize}px ${fontStack(ts.font)}`;
@@ -155,15 +155,42 @@ export function drawFrame(
   const nameW = ctx.measureText(nameText).width;
   if (nameW > w * 0.86) nameSize *= (w * 0.86) / nameW;
   let cursorY = Math.min(Math.max(ty - lay.totalH / 2, h * 0.04), Math.max(h * 0.04, h * 0.97 - lay.totalH));
-  const rows: { text: string; size: number; y: number; bold?: boolean; small?: boolean }[] = [];
+  const rows: { text: string; size: number; y: number; bold?: boolean; small?: boolean;
+    marks?: { bold?: boolean; italic?: boolean }[]; align?: string }[] = [];
   const pushRow = (text: string, size: number, lineH: number, extra?: object) => {
     cursorY += lineH; rows.push({ text, size, y: cursorY - lineH * 0.22, ...extra });
   };
   pushRow(nameText, nameSize, nameSize * 1.35, { bold: true });
   cursorY += lay.gap;
-  for (const line of lay.msgLines) pushRow(line, msgSize, msgSize * 1.5);
+  if (ts.rich?.length) {
+    for (const para of ts.rich) {
+      const chars: { ch: string; bold?: boolean; italic?: boolean }[] = [];
+      for (const r of para.runs) for (const ch of r.text) chars.push({ ch, bold: r.bold, italic: r.italic });
+      const pSize = msgSize * (para.sizeScale ?? 1);
+      let line: typeof chars = [], lineW = 0;
+      const flush = () => { if (line.length) { cursorY += pSize * 1.6;
+        rows.push({ text: line.map((c) => c.ch).join(""), size: pSize, y: cursorY - pSize * 0.35,
+          marks: line, align: para.align }); line = []; lineW = 0; } };
+      for (const c of chars) {
+        ctx.font = `${c.italic ? "italic " : ""}${c.bold ? "700 " : ""}${pSize}px ${fontStack(ts.font)}`;
+        const cw = ctx.measureText(c.ch).width;
+        if (lineW + cw > w * 0.84 && line.length) flush();
+        line.push(c); lineW += cw;
+      }
+      flush();
+    }
+  } else for (const line of lay.msgLines) pushRow(line, msgSize, msgSize * 1.5);
   cursorY += lay.gap;
   pushRow(senderLine(data.sender), msgSize * 0.85, msgSize * 0.85 * 1.4, { small: true });
+  if (data.message.length > 40) {
+    ctx.save(); ctx.globalAlpha = reveal;
+    const pad = msgSize * 0.9, pw = w * 0.9;
+    const top = rows[0].y - nameSize * 1.25;
+    const ph = (rows[rows.length - 1].y - top) + msgSize * 0.7;
+    ctx.beginPath(); ctx.roundRect(tx - pw / 2, top, pw, ph, 24);
+    ctx.fillStyle = "rgba(16,30,24,0.55)"; ctx.fill();
+    ctx.restore();
+  }
   const totalChars = rows.reduce((n, r) => n + r.text.length, 0);
   const anim = ts.anim ?? "none";
   const speed = ts.animSpeed ?? 50;
@@ -172,10 +199,11 @@ export function drawFrame(
   const typed = anim === "typewriter" ? Math.floor(animT * cps) : totalChars;
   let charIdx = 0;
   for (const row of rows) {
-    ctx.font = `${row.bold ? "700 " : ""}${row.size}px ${fontStack(ts.style === "ink" ? "hand" : ts.font)}`;
-    const widths = [...row.text].map((ch) => ctx.measureText(ch).width);
+    const charFont = (i: number) => `${row.marks?.[i]?.italic ? "italic " : ""}${(row.bold || row.marks?.[i]?.bold) ? "700 " : ""}${row.size}px ${fontStack(ts.style === "ink" ? "hand" : ts.font)}`;
+    const widths = [...row.text].map((ch, i) => { ctx.font = charFont(i); return ctx.measureText(ch).width; });
     const rowW = widths.reduce((a, b) => a + b, 0);
-    let cx = ts.align === "left" ? tx - w * 0.38 : ts.align === "right" ? tx + w * 0.38 - rowW : tx - rowW / 2;
+    const align = row.align ?? ts.align;
+    let cx = align === "left" ? tx - w * 0.38 : align === "right" ? tx + w * 0.38 - rowW : tx - rowW / 2;
     [...row.text].forEach((ch, i) => {
       const gi = charIdx + i;
       let alpha = reveal, dy = 0;
@@ -184,6 +212,7 @@ export function drawFrame(
       else if (anim === "wave") dy = Math.sin(animT * 4 + gi * 0.55) * row.size * 0.16;
       else if (anim === "twinkle") alpha = reveal * (0.35 + 0.65 * Math.abs(Math.sin(animT * 3 + gi * 0.7)));
       if (alpha > 0) {
+        ctx.font = charFont(i);
         ctx.globalAlpha = alpha;
         applyTextStyle(ctx, ts.style ?? "classic", ch, cx, row.y + dy, row.size, ts.color, row.small);
         if (ts.stroke && (ts.style ?? "classic") === "classic") {

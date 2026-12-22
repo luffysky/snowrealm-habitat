@@ -64,18 +64,24 @@ export default function CardText({ design, recipient, message, sender }: {
   };
 
   return (
-    <div className={`design-text tx-style-${ts.style ?? "classic"}`} style={{
+    <div className={`design-text tx-style-${ts.style ?? "classic"}${message.length>40?" design-text-long":""}`} style={{
       left: `${ts.x}%`, top: `${ts.y}%`,
       transform: "translate(-50%,-50%)",
       textAlign: ts.align,
       fontFamily: ts.style === "ink" ? fontStack("hand") : fontStack(ts.font),
       color: ts.color,
-      fontSize: `calc(min(4cqw, 34px) * ${ts.size} / 100 * ${Math.max(0.62, Math.min(1, 34 / Math.max(18, message.length)))} )`,
+      fontSize: `calc(min(4.6cqw, 36px) * ${ts.size} / 100 * ${Math.max(0.8, Math.min(1, 40 / Math.max(18, message.length)))} )`,
       textShadow: ts.shadow && (ts.style ?? "classic") === "classic" ? "0 2px 14px rgba(0,0,0,.6)" : undefined,
       WebkitTextStroke: ts.stroke && (ts.style ?? "classic") === "classic" ? "1px rgba(23,48,40,.85)" : undefined,
     }}>
       {renderLine(lines[0], "design-text-name")}
-      <p>{renderLine(lines[1], "")}</p>
+      {ts.rich?.length && anim === "none" ? ts.rich.map((para, i) => (
+        <p key={i} style={{ textAlign: para.align ?? ts.align, fontSize: `${para.sizeScale ?? 1}em` }}>
+          {para.runs.map((r, j) => (
+            <span key={j} style={{ fontWeight: r.bold ? 700 : undefined, fontStyle: r.italic ? "italic" : undefined }}>{r.text}</span>
+          ))}
+        </p>
+      )) : <p>{renderLine(lines[1], "")}</p>}
       <small>{renderLine(lines[2], "")}</small>
     </div>
   );

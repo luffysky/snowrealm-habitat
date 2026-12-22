@@ -4,6 +4,8 @@ import { Copy, Check, Gift, ShieldCheck, Send, CloudUpload, HardDrive, Link2, Mu
 import type { Product } from "@/lib/products";
 import { presetMessages } from "@/lib/products";
 import Experience from "./Experience";
+import RichEditor from "./RichEditor";
+import MusicUpload from "./MusicUpload";
 import Editor from "./Editor";
 import { encryptGift, generateClaimCode, generateGiftId, hashClaimCode } from "@/lib/gift-crypto";
 import { registerIntent, addSent } from "@/lib/store";
@@ -202,9 +204,10 @@ export default function Studio({ product }: { product: Product }) {
         <label>寄件人名字
           <input value={sender} onChange={(e) => setSender(e.target.value)} maxLength={40} placeholder="你的名字" required />
         </label>
-        <label>祝福語
-          <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={600} rows={3} required />
-        </label>
+        <div className="rich-field"><span className="rich-label">祝福語（可粗體/斜體/段落/對齊/字級）</span>
+          <RichEditor value={message} rich={design.text.rich}
+            onChange={(plain, rich) => { setMessage(plain); setDesign({ ...design, text: { ...design.text, rich } }); }} />
+        </div>
         <div className="preset-row" role="tablist" aria-label="祝福分類">
           {blessingCategories.map((c) => (
             <button type="button" key={c.id} className={blessingCat === c.id ? "chip active" : "chip"}
@@ -214,7 +217,7 @@ export default function Studio({ product }: { product: Product }) {
         <div className="blessing-list">
           {blessingCategories.find((c) => c.id === blessingCat)?.messages.map((m) => (
             <button type="button" key={m} className={message === m ? "blessing-pick active" : "blessing-pick"}
-              onClick={() => setMessage(m)}>{m}</button>
+              onClick={() => { setMessage(m); setDesign({ ...design, text: { ...design.text, rich: undefined } }); }}>{m}</button>
           ))}
         </div>
         <fieldset className="mode-box">
@@ -234,8 +237,11 @@ export default function Studio({ product }: { product: Product }) {
               <Music size={14} /> {musicPreview.playing ? "停止試聽" : "試聽"}
             </button>
           </div>
+          <MusicUpload selected={design.music}
+            onSelect={(id) => setDesign({ ...design, music: id })} />
           <small className="privacy-note">
             {design.music === "none" ? "這份禮物不會播放音樂。"
+              : design.music?.startsWith("upload:") ? "已選用你上傳的音樂（存本機，贈送時加密傳送）。"
               : `${musicTracks.find((t) => t.id === design.music)?.source ?? ""}，可隨賀卡免費贈送與匯出。`}
           </small>
         </fieldset>

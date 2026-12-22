@@ -89,6 +89,14 @@ export function togglePlayer() {
 }
 export function toggleTrack(id: string) {
   if (state.id === id && state.playing) return pausePlayer();
+  if (id.startsWith("upload:")) {
+    if (lastUpload?.id === id) return playUpload(lastUpload.id, lastUpload.name, lastUpload.category, lastUpload.blob);
+    import("@/lib/media-library").then(({ mediaGet }) =>
+      mediaGet(id.slice(7)).then((item) => {
+        if (item) playUpload(id, item.name, "我的上傳", item.blob).catch(() => {});
+      }).catch(() => {}));
+    return;
+  }
   playOfficial(id);
 }
 export function nextTrack(dir = 1) {
