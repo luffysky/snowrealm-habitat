@@ -18,6 +18,7 @@ export default function Admin() {
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [copied, setCopied] = useState<string>("");
   const [codesMeta, setCodesMeta] = useState<{ tier: string; batch: string; generatedAt: string }>(
     { tier: "", batch: "", generatedAt: "" });
@@ -43,7 +44,7 @@ export default function Admin() {
     if (!d.ok) { setMsg(`操作失敗：${d.error ?? r.status}`); return d; }
     setMsg("已完成。");
     if (d.codes) {
-      setCodes(d.codes); setCopied("");
+      setCodes(d.codes); setCopied(""); setSelected(new Set(d.codes.map((_: string, i: number) => i)));
       setCodesMeta({ tier: String(body.tier ?? ""), batch: String(body.batch ?? ""),
         generatedAt: new Date().toISOString() });
     }
@@ -63,14 +64,16 @@ export default function Admin() {
     setCopied(mark);
     setTimeout(() => setCopied((c) => (c === mark ? "" : c)), 2000);
   };
+  const selectedCodes = codes.filter((_, i) => selected.has(i));
   const downloadCodes = (kind: "txt" | "csv" | "json") => {
+    const list = selectedCodes; if (!list.length) return;
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
     const q = (v: string) => `"${v.replaceAll('"', '""')}"`;
-    const body = kind === "txt" ? codes.join("\n") + "\n"
+    const body = kind === "txt" ? list.join("\n") + "\n"
       : kind === "csv"
-        ? "code,tier,batch,generated_at\n" + codes.map((c) =>
+        ? "code,tier,batch,generated_at\n" + list.map((c) =>
           [q(c), q(codesMeta.tier), q(codesMeta.batch), q(codesMeta.generatedAt)].join(",")).join("\n") + "\n"
-        : JSON.stringify(codes.map((code) => ({ code, tier: codesMeta.tier,
+        : JSON.stringify(list.map((code) => ({ code, tier: codesMeta.tier,
           batch: codesMeta.batch, generated_at: codesMeta.generatedAt })), null, 2) + "\n";
     const url = URL.createObjectURL(new Blob([body],
       { type: kind === "txt" ? "text/plain;charset=utf-8"
@@ -218,18 +221,22 @@ export default function Admin() {
           {codes.length > 0 && (
             <div className="notice codes-box">
               <div className="codes-head">
-                <strong>新兌換碼 {codes.length} 組（只顯示這次，請存好）</strong>
+                <strong>新兌換碼 {codes.length} 組，已選 {selected.size} 組（只顯示這次，請存好）</strong>
                 <span className="codes-actions">
-                  <button type="button" className="btn small" onClick={() => copyText(codes.join("\n"), "all")}>
-                    {copied === "all" ? "已複製全部" : "全部複製"}</button>
-                  <button type="button" className="btn small ghost" onClick={() => downloadCodes("txt")}>下載 TXT</button>
-                  <button type="button" className="btn small ghost" onClick={() => downloadCodes("csv")}>下載 CSV</button>
-                  <button type="button" className="btn small ghost" onClick={() => downloadCodes("json")}>下載 JSON</button>
+                  <button type="button" className="btn small ghost" onClick={() => setSelected(new Set(codes.map((_, i) => i)))}>全選</button>
+                  <button type="button" className="btn small ghost" onClick={() => setSelected(new Set())}>取消全選</button>
+                  <button type="button" className="btn small" onClick={() => copyText(selectedCodes.join("\n"), "all")} disabled={!selected.size}>
+                    {copied === "all" ? "已複製勾選" : "複製勾選"}</button>
+                  <button type="button" className="btn small ghost" onClick={() => downloadCodes("txt")} disabled={!selected.size}>下載 TXT</button>
+                  <button type="button" className="btn small ghost" onClick={() => downloadCodes("csv")} disabled={!selected.size}>下載 CSV</button>
+                  <button type="button" className="btn small ghost" onClick={() => downloadCodes("json")} disabled={!selected.size}>下載 JSON</button>
                 </span>
               </div>
               <ol className="codes-list">
                 {codes.map((code, i) => (
                   <li key={`${code}-${i}`} className="codes-row">
+                    <input type="checkbox" checked={selected.has(i)} aria-label={`勾選第 ${i + 1} 組兌換碼`}
+                      onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
                     <span className="codes-idx">{i + 1}</span>
                     <code className="codes-code">{code}</code>
                     <button type="button" className="btn small ghost codes-copy"
