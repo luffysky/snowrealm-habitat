@@ -70,7 +70,7 @@ export default function CardText({ design, recipient, message, sender }: {
       textAlign: ts.align,
       fontFamily: ts.style === "ink" ? fontStack("hand") : fontStack(ts.font),
       color: ts.color,
-      fontSize: `${ts.size}%`,
+      fontSize: `calc(min(4cqw, 34px) * ${ts.size} / 100 * ${Math.max(0.62, Math.min(1, 34 / Math.max(18, message.length)))} )`,
       textShadow: ts.shadow && (ts.style ?? "classic") === "classic" ? "0 2px 14px rgba(0,0,0,.6)" : undefined,
       WebkitTextStroke: ts.stroke && (ts.style ?? "classic") === "classic" ? "1px rgba(23,48,40,.85)" : undefined,
     }}>

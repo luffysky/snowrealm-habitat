@@ -130,15 +130,39 @@ export function drawFrame(
   const tx = (ts.x / 100) * w, ty = (ts.y / 100) * h;
   ctx.save();
   ctx.textAlign = "left";
-  const nameSize = (w * 0.058 * ts.size) / 100;
-  const msgSize = (w * 0.04 * ts.size) / 100;
-  ctx.font = `${msgSize}px ${fontStack(ts.font)}`;
-  const msgLines = wrapText(ctx, data.message, w * 0.8).slice(0, 4);
-  const rows: { text: string; size: number; y: number; bold?: boolean; small?: boolean }[] = [
-    { text: `給 ${data.recipient}`, size: nameSize, y: ty - h * 0.09, bold: true },
-    ...msgLines.map((line, i) => ({ text: line, size: msgSize, y: ty - h * 0.03 + i * msgSize * 1.5 })),
-    { text: `— ${data.sender} · SnowRealm`, size: msgSize * 0.85, y: ty + h * 0.075, small: true },
-  ];
+  // 流式排版：行距依字級（非畫布高度），寬幅/長祝福不再重疊；整塊超高自動縮字
+  const unit = Math.min(w, h * 1.45);
+  let nameSize = (unit * 0.058 * ts.size) / 100;
+  let msgSize = (unit * 0.04 * ts.size) / 100;
+  const layout = () => {
+    ctx.font = `${msgSize}px ${fontStack(ts.font)}`;
+    const msgLines = wrapText(ctx, data.message, w * 0.84).slice(0, 4);
+    const gap = msgSize * 0.55;
+    const heights = [nameSize * 1.35, ...msgLines.map(() => msgSize * 1.5), msgSize * 0.85 * 1.4];
+    const totalH = heights.reduce((a, b) => a + b, 0) + gap * 2;
+    return { msgLines, gap, heights, totalH };
+  };
+  let lay = layout();
+  const maxH = h * 0.46;
+  if (lay.totalH > maxH) {
+    const k = maxH / lay.totalH;
+    nameSize *= k; msgSize *= k; lay = layout();
+  }
+  // 標題過長縮到塞得下
+  ctx.font = `700 ${nameSize}px ${fontStack(ts.font)}`;
+  const nameText = `給 ${data.recipient}`;
+  const nameW = ctx.measureText(nameText).width;
+  if (nameW > w * 0.86) nameSize *= (w * 0.86) / nameW;
+  let cursorY = Math.min(Math.max(ty - lay.totalH / 2, h * 0.04), Math.max(h * 0.04, h * 0.97 - lay.totalH));
+  const rows: { text: string; size: number; y: number; bold?: boolean; small?: boolean }[] = [];
+  const pushRow = (text: string, size: number, lineH: number, extra?: object) => {
+    cursorY += lineH; rows.push({ text, size, y: cursorY - lineH * 0.22, ...extra });
+  };
+  pushRow(nameText, nameSize, nameSize * 1.35, { bold: true });
+  cursorY += lay.gap;
+  for (const line of lay.msgLines) pushRow(line, msgSize, msgSize * 1.5);
+  cursorY += lay.gap;
+  pushRow(`— ${data.sender} · SnowRealm`, msgSize * 0.85, msgSize * 0.85 * 1.4, { small: true });
   const totalChars = rows.reduce((n, r) => n + r.text.length, 0);
   const anim = ts.anim ?? "none";
   const speed = ts.animSpeed ?? 50;

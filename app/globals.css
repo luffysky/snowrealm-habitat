@@ -252,7 +252,7 @@ button,input,textarea,select{font:inherit}
 }
 
 /* Editor / design layers / media / export */
-.design-layers{position:relative;width:100%;height:100%;overflow:hidden;background:#173028}
+.design-layers{position:relative;width:100%;height:100%;overflow:hidden;background:#173028;container-type:inline-size}
 .static-card .design-layers,.dynamic-card-inner .design-layers{aspect-ratio:3/4}
 .design-bg{position:absolute;inset:0;width:100%;height:100%}
 .design-shade{position:absolute;inset:0;background:linear-gradient(transparent 52%,rgba(16,30,24,.72));pointer-events:none}
@@ -260,10 +260,10 @@ button,input,textarea,select{font:inherit}
 .design-sticker{position:absolute;z-index:4;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.3))}
 .design-sticker.interactive{pointer-events:auto;cursor:grab;touch-action:none}
 .design-sticker.selected{outline:2.5px dashed var(--gold);outline-offset:4px;border-radius:12px}
-.design-text{position:absolute;z-index:5;width:86%;pointer-events:none}
-.design-text-name{font-size:1.55em;font-weight:700}
-.design-text p{margin:.35em 0;font-size:1em}
-.design-text small{color:var(--gold-2);font-size:.85em}
+.design-text{position:absolute;z-index:5;width:86%;max-height:92%;pointer-events:none;line-height:1.5;overflow-wrap:anywhere}
+.design-text-name{display:block;font-size:1.45em;font-weight:700;line-height:1.35}
+.design-text p{margin:.45em 0;font-size:1em;line-height:1.55}
+.design-text small{display:block;color:var(--gold-2);font-size:.85em;line-height:1.4}
 .video-mute{position:absolute;z-index:6;top:12px;left:12px;width:36px;height:36px;border-radius:50%;
   border:1px solid rgba(255,253,246,.6);background:rgba(16,30,24,.6);color:#fdf8ec;display:grid;place-items:center;cursor:pointer}
 .cabin-effects{position:absolute;inset:0;z-index:3;pointer-events:none}
