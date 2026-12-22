@@ -18,6 +18,9 @@ export default function Admin() {
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
+  const [copied, setCopied] = useState<string>("");
+  const [codesMeta, setCodesMeta] = useState<{ tier: string; batch: string; generatedAt: string }>(
+    { tier: "", batch: "", generatedAt: "" });
   const [csv, setCsv] = useState<Any | null>(null);
   const [csvChannel, setCsvChannel] = useState("etsy");
   const [csvCurrency, setCsvCurrency] = useState("USD");
@@ -39,9 +42,42 @@ export default function Admin() {
     const d = await r.json().catch(() => ({}));
     if (!d.ok) { setMsg(`操作失敗：${d.error ?? r.status}`); return d; }
     setMsg("已完成。");
-    if (d.codes) setCodes(d.codes);
+    if (d.codes) {
+      setCodes(d.codes); setCopied("");
+      setCodesMeta({ tier: String(body.tier ?? ""), batch: String(body.batch ?? ""),
+        generatedAt: new Date().toISOString() });
+    }
     load(tab);
     return d;
+  };
+
+  const copyText = async (text: string, mark: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); ta.remove();
+    }
+    setCopied(mark);
+    setTimeout(() => setCopied((c) => (c === mark ? "" : c)), 2000);
+  };
+  const downloadCodes = (kind: "txt" | "csv" | "json") => {
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    const q = (v: string) => `"${v.replaceAll('"', '""')}"`;
+    const body = kind === "txt" ? codes.join("\n") + "\n"
+      : kind === "csv"
+        ? "code,tier,batch,generated_at\n" + codes.map((c) =>
+          [q(c), q(codesMeta.tier), q(codesMeta.batch), q(codesMeta.generatedAt)].join(",")).join("\n") + "\n"
+        : JSON.stringify(codes.map((code) => ({ code, tier: codesMeta.tier,
+          batch: codesMeta.batch, generated_at: codesMeta.generatedAt })), null, 2) + "\n";
+    const url = URL.createObjectURL(new Blob([body],
+      { type: kind === "txt" ? "text/plain;charset=utf-8"
+        : kind === "csv" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `redeem-codes-${stamp}.${kind}`; a.click();
+    URL.revokeObjectURL(url);
   };
 
   if (err === "admin_not_configured") return (
@@ -179,7 +215,32 @@ export default function Admin() {
                 <button className="btn gold small" type="submit">產生</button>
               </span></label>
           </form>}
-          {codes.length > 0 && <p className="notice">新兌換碼（只顯示這次，請存好）：<br />{codes.join("\n")}</p>}
+          {codes.length > 0 && (
+            <div className="notice codes-box">
+              <div className="codes-head">
+                <strong>新兌換碼 {codes.length} 組（只顯示這次，請存好）</strong>
+                <span className="codes-actions">
+                  <button type="button" className="btn small" onClick={() => copyText(codes.join("\n"), "all")}>
+                    {copied === "all" ? "已複製全部" : "全部複製"}</button>
+                  <button type="button" className="btn small ghost" onClick={() => downloadCodes("txt")}>下載 TXT</button>
+                  <button type="button" className="btn small ghost" onClick={() => downloadCodes("csv")}>下載 CSV</button>
+                  <button type="button" className="btn small ghost" onClick={() => downloadCodes("json")}>下載 JSON</button>
+                </span>
+              </div>
+              <ol className="codes-list">
+                {codes.map((code, i) => (
+                  <li key={`${code}-${i}`} className="codes-row">
+                    <span className="codes-idx">{i + 1}</span>
+                    <code className="codes-code">{code}</code>
+                    <button type="button" className="btn small ghost codes-copy"
+                      aria-label={`複製第 ${i + 1} 組兌換碼`}
+                      onClick={() => copyText(code, code)}>
+                      {copied === code ? "已複製" : "複製"}</button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           <h2>訂單</h2>
           {isAdmin && <form className="studio-form" onSubmit={(e) => {
             e.preventDefault(); const f = new FormData(e.currentTarget);
