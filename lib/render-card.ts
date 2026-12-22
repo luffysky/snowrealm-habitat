@@ -3,6 +3,7 @@ import type { Product } from "./products";
 import { fontStack, stickerSrc, type CardDesign } from "./design";
 import { createParticles, drawEffects } from "./effects-engine";
 import { ensureFontLoaded } from "./fonts";
+import { senderLine } from "./sender-line.mjs";
 
 export interface RenderData { recipient: string; sender: string; message: string; photo?: string | null }
 
@@ -162,7 +163,7 @@ export function drawFrame(
   cursorY += lay.gap;
   for (const line of lay.msgLines) pushRow(line, msgSize, msgSize * 1.5);
   cursorY += lay.gap;
-  pushRow(`— ${data.sender} · SnowRealm`, msgSize * 0.85, msgSize * 0.85 * 1.4, { small: true });
+  pushRow(senderLine(data.sender), msgSize * 0.85, msgSize * 0.85 * 1.4, { small: true });
   const totalChars = rows.reduce((n, r) => n + r.text.length, 0);
   const anim = ts.anim ?? "none";
   const speed = ts.animSpeed ?? 50;

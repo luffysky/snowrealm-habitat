@@ -15,6 +15,7 @@ import DesignLayers from "./DesignLayers";
 import ExportPanel from "./ExportPanel";
 import Panorama from "./Panorama";
 import { useLang } from "@/lib/i18n";
+import { senderLine } from "@/lib/sender-line.mjs";
 
 export interface ExperienceData {
   recipient: string;
@@ -121,7 +122,7 @@ function downloadPng(product: Product, data: ExperienceData) {
     lines.slice(0, 4).forEach((l, i) => ctx.fillText(l, 540, 1160 + i * 52));
     ctx.font = "32px 'Noto Sans TC', sans-serif";
     ctx.fillStyle = "#e8cf9e";
-    ctx.fillText(`— ${data.sender} · SnowRealm Cards`, 540, 1380);
+    ctx.fillText(senderLine(data.sender, "SnowRealm Cards"), 540, 1380);
     const a = document.createElement("a");
     a.download = `${product.slug}-card.png`;
     a.href = canvas.toDataURL("image/png");
