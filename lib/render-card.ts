@@ -131,57 +131,65 @@ export function drawFrame(
   const tx = (ts.x / 100) * w, ty = (ts.y / 100) * h;
   ctx.save();
   ctx.textAlign = "left";
-  // 流式排版：行距依字級（非畫布高度），寬幅/長祝福不再重疊；整塊超高自動縮字
+  // 流式排版：行距依字級（非畫布高度），寬幅/長祝福不再重疊；整塊超高自動縮字。
+  // 高度必須用實際要畫的列計算（富文字段落數/字級/行高都算進去），
+  // 只用純文字估高會讓多段富文字衝出畫布底部、署名被裁掉。
   const unit = Math.min(w, h * 1.45);
   let nameSize = (unit * 0.058 * ts.size) / 100;
   let msgSize = (unit * 0.04 * ts.size) / 100;
-  const layout = () => {
-    ctx.font = `${msgSize}px ${fontStack(ts.font)}`;
-    const msgLines = wrapText(ctx, data.message, w * 0.84).slice(0, 6);
-    const gap = msgSize * 0.55;
-    const heights = [nameSize * 1.35, ...msgLines.map(() => msgSize * 1.5), msgSize * 0.85 * 1.4];
-    const totalH = heights.reduce((a, b) => a + b, 0) + gap * 2;
-    return { msgLines, gap, heights, totalH };
-  };
-  let lay = layout();
-  const maxH = h * 0.62;
-  if (lay.totalH > maxH) {
-    const k = maxH / lay.totalH;
-    nameSize *= k; msgSize = Math.max(unit * 0.032, msgSize * k); lay = layout();
-  }
-  // 標題過長縮到塞得下
-  ctx.font = `700 ${nameSize}px ${fontStack(ts.font)}`;
   const nameText = `給 ${data.recipient}`;
-  const nameW = ctx.measureText(nameText).width;
-  if (nameW > w * 0.86) nameSize *= (w * 0.86) / nameW;
-  let cursorY = Math.min(Math.max(ty - lay.totalH / 2, h * 0.04), Math.max(h * 0.04, h * 0.97 - lay.totalH));
-  const rows: { text: string; size: number; y: number; bold?: boolean; small?: boolean;
-    marks?: { bold?: boolean; italic?: boolean }[]; align?: string }[] = [];
-  const pushRow = (text: string, size: number, lineH: number, extra?: object) => {
-    cursorY += lineH; rows.push({ text, size, y: cursorY - lineH * 0.22, ...extra });
-  };
-  pushRow(nameText, nameSize, nameSize * 1.35, { bold: true });
-  cursorY += lay.gap;
-  if (ts.rich?.length) {
-    for (const para of ts.rich) {
-      const chars: { ch: string; bold?: boolean; italic?: boolean }[] = [];
-      for (const r of para.runs) for (const ch of r.text) chars.push({ ch, bold: r.bold, italic: r.italic });
-      const pSize = msgSize * (para.sizeScale ?? 1);
-      let line: typeof chars = [], lineW = 0;
-      const flush = () => { if (line.length) { cursorY += pSize * 1.6;
-        rows.push({ text: line.map((c) => c.ch).join(""), size: pSize, y: cursorY - pSize * 0.35,
-          marks: line, align: para.align }); line = []; lineW = 0; } };
-      for (const c of chars) {
-        ctx.font = `${c.italic ? "italic " : ""}${c.bold ? "700 " : ""}${pSize}px ${fontStack(ts.font)}`;
-        const cw = ctx.measureText(c.ch).width;
-        if (lineW + cw > w * 0.84 && line.length) flush();
-        line.push(c); lineW += cw;
+  type Row = { text: string; size: number; y: number; bold?: boolean; small?: boolean;
+    marks?: { bold?: boolean; italic?: boolean }[]; align?: string };
+  const buildRows = (nSize: number, mSize: number): { rows: Row[]; totalH: number } => {
+    const rows: Row[] = [];
+    let cy = 0;
+    const gap = mSize * 0.55;
+    const pushRow = (text: string, size: number, lineH: number, extra?: object) => {
+      cy += lineH; rows.push({ text, size, y: cy - lineH * 0.22, ...extra });
+    };
+    pushRow(nameText, nSize, nSize * 1.35, { bold: true });
+    cy += gap;
+    if (ts.rich?.length) {
+      for (const para of ts.rich) {
+        const chars: { ch: string; bold?: boolean; italic?: boolean }[] = [];
+        for (const r of para.runs) for (const ch of r.text) chars.push({ ch, bold: r.bold, italic: r.italic });
+        const pSize = mSize * (para.sizeScale ?? 1);
+        let line: typeof chars = [], lineW = 0;
+        const flush = () => { if (line.length) { cy += pSize * 1.6;
+          rows.push({ text: line.map((c) => c.ch).join(""), size: pSize, y: cy - pSize * 0.35,
+            marks: line, align: para.align }); line = []; lineW = 0; } };
+        for (const c of chars) {
+          if (c.ch === "\n") { flush(); continue; }
+          ctx.font = `${c.italic ? "italic " : ""}${c.bold ? "700 " : ""}${pSize}px ${fontStack(ts.font)}`;
+          const cw = ctx.measureText(c.ch).width;
+          if (lineW + cw > w * 0.84 && line.length) flush();
+          line.push(c); lineW += cw;
+        }
+        flush();
       }
-      flush();
+    } else {
+      ctx.font = `${mSize}px ${fontStack(ts.font)}`;
+      for (const line of wrapText(ctx, data.message, w * 0.84)) pushRow(line, mSize, mSize * 1.5);
     }
-  } else for (const line of lay.msgLines) pushRow(line, msgSize, msgSize * 1.5);
-  cursorY += lay.gap;
-  pushRow(senderLine(data.sender), msgSize * 0.85, msgSize * 0.85 * 1.4, { small: true });
+    cy += gap;
+    pushRow(senderLine(data.sender), mSize * 0.85, mSize * 0.85 * 1.4, { small: true });
+    return { rows, totalH: cy };
+  };
+  const maxH = h * 0.62;
+  let built = buildRows(nameSize, msgSize);
+  for (let i = 0; i < 8 && built.totalH > maxH; i++) {
+    const k = maxH / built.totalH;
+    nameSize *= k;
+    msgSize = Math.max(unit * 0.02, msgSize * k);
+    built = buildRows(nameSize, msgSize);
+    if (msgSize <= unit * 0.02) break;
+  }
+  // 標題過長縮到塞得下（只縮標題列，不影響已算好的總高太多）
+  ctx.font = `700 ${nameSize}px ${fontStack(ts.font)}`;
+  const nameW = ctx.measureText(nameText).width;
+  if (nameW > w * 0.86) { nameSize *= (w * 0.86) / nameW; built.rows[0].size = nameSize; }
+  const cursorY = Math.min(Math.max(ty - built.totalH / 2, h * 0.04), Math.max(h * 0.04, h * 0.97 - built.totalH));
+  const rows = built.rows.map((r) => ({ ...r, y: r.y + cursorY }));
   if (data.message.length > 40) {
     ctx.save(); ctx.globalAlpha = reveal;
     const pad = msgSize * 0.9, pw = w * 0.9;

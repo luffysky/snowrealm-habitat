@@ -15,7 +15,7 @@ import DesignLayers from "./DesignLayers";
 import ExportPanel from "./ExportPanel";
 import Panorama from "./Panorama";
 import { useLang } from "@/lib/i18n";
-import { senderLine } from "@/lib/sender-line.mjs";
+import { prepareAssets, drawFrame } from "@/lib/render-card";
 
 export interface ExperienceData {
   recipient: string;
@@ -97,38 +97,23 @@ function CollectButton({ product, data, giftId, design }: { product: Product; da
   );
 }
 
-function downloadPng(product: Product, data: ExperienceData) {
+/** 與 ExportPanel 同一條 render-card 路徑：富文字/設計/特效/底襯都一致，
+ *  不再用舊版純文字簡化繪製（會丟富文字、截斷長祝福、拉伸寬幅圖）。 */
+async function downloadPng(product: Product, data: ExperienceData, design: CardDesign) {
+  const [w, h] = product.kind === "world" ? [960, 540] : [720, 960];
   const canvas = document.createElement("canvas");
-  canvas.width = 1080; canvas.height = 1440;
+  canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const img = new Image();
-  img.onload = () => {
-    ctx.drawImage(img, 0, 0, 1080, 1440);
-    const grad = ctx.createLinearGradient(0, 900, 0, 1440);
-    grad.addColorStop(0, "rgba(20,32,26,0)");
-    grad.addColorStop(1, "rgba(20,32,26,0.82)");
-    ctx.fillStyle = grad; ctx.fillRect(0, 900, 1080, 540);
-    ctx.fillStyle = "#fdf8ec"; ctx.textAlign = "center";
-    ctx.font = "600 54px 'Noto Serif TC', serif";
-    ctx.fillText(`給 ${data.recipient}`, 540, 1080);
-    ctx.font = "36px 'Noto Sans TC', sans-serif";
-    const lines: string[] = [];
-    let line = "";
-    for (const ch of data.message) {
-      if (ctx.measureText(line + ch).width > 880) { lines.push(line); line = ch; } else line += ch;
-    }
-    if (line) lines.push(line);
-    lines.slice(0, 4).forEach((l, i) => ctx.fillText(l, 540, 1160 + i * 52));
-    ctx.font = "32px 'Noto Sans TC', sans-serif";
-    ctx.fillStyle = "#e8cf9e";
-    ctx.fillText(senderLine(data.sender, "SnowRealm Cards"), 540, 1380);
-    const a = document.createElement("a");
-    a.download = `${product.slug}-card.png`;
-    a.href = canvas.toDataURL("image/png");
-    a.click();
-  };
-  img.src = product.image;
+  const assets = await prepareAssets(product, data, design);
+  drawFrame(ctx, w, h, 4.9, product, data, design, assets, { intro: product.kind === "dynamic" });
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+  if (!blob) return;
+  const a = document.createElement("a");
+  a.download = `${product.slug}-card.png`;
+  a.href = URL.createObjectURL(blob);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
 function StaticCard({ product, data, giftId, design, ...dp }: { product: Product; data: ExperienceData; giftId?: string } & DesignProps) {
@@ -142,7 +127,7 @@ function StaticCard({ product, data, giftId, design, ...dp }: { product: Product
         <DesignLayers design={design} data={data} fallbackImage={product.image} {...dp} />
       </div>
       <div className="experience-actions">
-        <button className="btn" onClick={() => downloadPng(product, data)}><Download size={17} /> 下載 PNG 賀卡</button>
+        <button className="btn" onClick={() => downloadPng(product, data, design)}><Download size={17} /> 下載 PNG 賀卡</button>
         {!dp.hideCollect && <CollectButton product={product} data={data} giftId={giftId} design={design} />}
       </div>
       <ExportPanel product={product} data={data} design={design} />
@@ -188,7 +173,7 @@ function DynamicCard({ product, data, giftId, autoOpen, design, ...dp }: { produ
         <button className="btn ghost" onClick={toggle}>
           {playing ? <VolumeX size={17} /> : <Music size={17} />} {playing ? "關閉音樂" : "播放音樂"}
         </button>
-        {opened && <button className="btn" onClick={() => downloadPng(product, data)}><Download size={17} /> 下載 PNG</button>}
+        {opened && <button className="btn" onClick={() => downloadPng(product, data, design)}><Download size={17} /> 下載 PNG</button>}
         {opened && !dp.hideCollect && <CollectButton product={product} data={data} giftId={giftId} design={design} />}
       </div>
       <ExportPanel product={product} data={data} design={design} />

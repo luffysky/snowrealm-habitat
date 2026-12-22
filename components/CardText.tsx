@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { fontStack, type CardDesign } from "@/lib/design";
 import { ensureFontLoaded } from "@/lib/fonts";
+import { senderLine } from "@/lib/sender-line.mjs";
 
 /** 特效文字：樣式＋動畫套用在使用者自訂的收件人/祝福/寄件人文字上。
  *  打字機逐字打出＋游標閃爍，速度可調；replayAt 變化時重播。 */
@@ -12,7 +13,7 @@ export default function CardText({ design, recipient, message, sender }: {
   useEffect(() => { ensureFontLoaded(ts.font, `${recipient}${message}${sender}`); }, [ts.font, recipient, message, sender]);
   const anim = ts.anim ?? "none";
   const speed = ts.animSpeed ?? 50; // 10-100
-  const lines = [`給 ${recipient}`, message, `— ${sender}`];
+  const lines = [`給 ${recipient}`, message, senderLine(sender)];
   const total = lines.join("").length;
   const [typed, setTyped] = useState(anim === "typewriter" ? 0 : total);
 
@@ -70,7 +71,7 @@ export default function CardText({ design, recipient, message, sender }: {
       textAlign: ts.align,
       fontFamily: ts.style === "ink" ? fontStack("hand") : fontStack(ts.font),
       color: ts.color,
-      fontSize: `calc(min(4.6cqw, 36px) * ${ts.size} / 100 * ${Math.max(0.8, Math.min(1, 40 / Math.max(18, message.length)))} )`,
+      fontSize: `calc(min(4.6cqw, 36px) * ${ts.size} / 100 * ${Math.max(0.68, Math.min(1, 40 / Math.max(18, message.length + (ts.rich ? (ts.rich.length - 1) * 10 + ts.rich.reduce((n, p) => n + Math.max(0, (p.sizeScale ?? 1) - 1) * 16, 0) : 0))))} )`,
       textShadow: ts.shadow && (ts.style ?? "classic") === "classic" ? "0 2px 14px rgba(0,0,0,.6)" : undefined,
       WebkitTextStroke: ts.stroke && (ts.style ?? "classic") === "classic" ? "1px rgba(23,48,40,.85)" : undefined,
     }}>
