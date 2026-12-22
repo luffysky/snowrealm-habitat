@@ -5,6 +5,27 @@ import { STAGE_LABELS, INQUIRY_STAGES } from "@/lib/admin-roles";
 import { CHANNELS, CHANNEL_LABELS, CURRENCIES, csvToEntries } from "@/lib/revenue";
 
 type Any = Record<string, any>;
+// 兌換碼伺服器只存 hash，明文只在產生當下回傳一次；暫存本機瀏覽器避免重新整理就遺失整批。
+const PENDING_CODES_KEY = "habitat-admin-pending-codes-v1";
+type PendingCodes = { codes: string[]; tier: string; batch: string; generatedAt: string };
+function loadPendingCodes(): PendingCodes | null {
+  try {
+    const raw = localStorage.getItem(PENDING_CODES_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!Array.isArray(d?.codes) || !d.codes.length ||
+      !d.codes.every((c: unknown) => typeof c === "string" && c.length > 0)) return null;
+    return { codes: d.codes, tier: String(d.tier ?? ""), batch: String(d.batch ?? ""),
+      generatedAt: String(d.generatedAt ?? "") };
+  } catch { return null; }
+}
+function savePendingCodes(p: PendingCodes): boolean {
+  try { localStorage.setItem(PENDING_CODES_KEY, JSON.stringify(p)); return true; }
+  catch { return false; }
+}
+function clearPendingCodes() {
+  try { localStorage.removeItem(PENDING_CODES_KEY); } catch { /* 忽略，畫面仍清除 */ }
+}
 const TABS = [
   ["dashboard", "儀表板"], ["crm", "CRM 客戶"], ["inquiries", "企業管道"],
   ["users", "使用者"], ["orders", "訂單／兌換"], ["revenue", "外部收入"],
@@ -22,6 +43,7 @@ export default function Admin() {
   const [copied, setCopied] = useState<string>("");
   const [codesMeta, setCodesMeta] = useState<{ tier: string; batch: string; generatedAt: string }>(
     { tier: "", batch: "", generatedAt: "" });
+  const [codesSaved, setCodesSaved] = useState(false);
   const [csv, setCsv] = useState<Any | null>(null);
   const [csvChannel, setCsvChannel] = useState("etsy");
   const [csvCurrency, setCsvCurrency] = useState("USD");
@@ -34,6 +56,13 @@ export default function Admin() {
     setData(d);
   }, []);
   useEffect(() => { load(tab); }, [tab, load]);
+  useEffect(() => {
+    const p = loadPendingCodes();
+    if (!p) return;
+    setCodes(p.codes); setSelected(new Set(p.codes.map((_, i) => i)));
+    setCodesMeta({ tier: p.tier, batch: p.batch, generatedAt: p.generatedAt });
+    setCodesSaved(true);
+  }, []);
 
   const act = async (body: Any) => {
     setMsg("");
@@ -44,9 +73,11 @@ export default function Admin() {
     if (!d.ok) { setMsg(`操作失敗：${d.error ?? r.status}`); return d; }
     setMsg("已完成。");
     if (d.codes) {
+      const meta = { tier: String(body.tier ?? ""), batch: String(body.batch ?? ""),
+        generatedAt: new Date().toISOString() };
       setCodes(d.codes); setCopied(""); setSelected(new Set(d.codes.map((_: string, i: number) => i)));
-      setCodesMeta({ tier: String(body.tier ?? ""), batch: String(body.batch ?? ""),
-        generatedAt: new Date().toISOString() });
+      setCodesMeta(meta);
+      setCodesSaved(savePendingCodes({ codes: d.codes, ...meta }));
     }
     load(tab);
     return d;
@@ -206,6 +237,10 @@ export default function Admin() {
             `${r.tier}${r.batch ? `/${r.batch}` : ""}：已兌換 ${r.redeemed}/${r.total}`).join(" · ") || "尚無兌換碼"}</p>
           {isAdmin && <form className="studio-form" onSubmit={(e) => {
             e.preventDefault(); const f = new FormData(e.currentTarget);
+            const pending = loadPendingCodes();
+            if (pending && !confirm(
+              `這台裝置已有未清除的兌換碼暫存（${pending.codes.length} 組${pending.batch ? `，批次 ${pending.batch}` : ""}）。` +
+              "產生新一批會覆蓋舊暫存，舊碼明文將無法找回（伺服器只存 hash）。確定繼續？")) return;
             act({ action: "redeem-generate", tier: f.get("tier"), count: Number(f.get("count")), batch: f.get("batch") });
           }}>
             <label>批次產生兌換碼
@@ -221,7 +256,9 @@ export default function Admin() {
           {codes.length > 0 && (
             <div className="notice codes-box">
               <div className="codes-head">
-                <strong>新兌換碼 {codes.length} 組，已選 {selected.size} 組（只顯示這次，請存好）</strong>
+                <strong>兌換碼 {codes.length} 組，已選 {selected.size} 組{codesSaved
+                  ? "（已暫存在這台裝置瀏覽器，重新整理還在；存好後請清除暫存）"
+                  : "（暫存失敗，請立即存好，離開頁面將無法找回）"}</strong>
                 <span className="codes-actions">
                   <button type="button" className="btn small ghost" onClick={() => setSelected(new Set(codes.map((_, i) => i)))}>全選</button>
                   <button type="button" className="btn small ghost" onClick={() => setSelected(new Set())}>取消全選</button>
@@ -230,12 +267,17 @@ export default function Admin() {
                   <button type="button" className="btn small ghost" onClick={() => downloadCodes("txt")} disabled={!selected.size}>下載 TXT</button>
                   <button type="button" className="btn small ghost" onClick={() => downloadCodes("csv")} disabled={!selected.size}>下載 CSV</button>
                   <button type="button" className="btn small ghost" onClick={() => downloadCodes("json")} disabled={!selected.size}>下載 JSON</button>
+                  <button type="button" className="btn small danger" onClick={() => {
+                    if (!confirm("確定清除暫存？清除後這批兌換碼明文將無法找回（伺服器只存 hash）。")) return;
+                    clearPendingCodes(); setCodes([]); setSelected(new Set()); setCopied("");
+                    setCodesMeta({ tier: "", batch: "", generatedAt: "" }); setCodesSaved(false);
+                  }}>清除暫存</button>
                 </span>
               </div>
               <ol className="codes-list">
                 {codes.map((code, i) => (
                   <li key={`${code}-${i}`} className="codes-row">
-                    <input type="checkbox" checked={selected.has(i)} aria-label={`勾選第 ${i + 1} 組兌換碼`}
+                    <input type="checkbox" className="codes-check" checked={selected.has(i)} aria-label={`勾選第 ${i + 1} 組兌換碼`}
                       onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
                     <span className="codes-idx">{i + 1}</span>
                     <code className="codes-code">{code}</code>
