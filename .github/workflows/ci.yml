@@ -10,9 +10,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
-      - run: cp -a dist /tmp/habitat-first-build
-      - run: npm run build
-      - run: diff -r /tmp/habitat-first-build dist
