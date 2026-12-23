@@ -810,3 +810,42 @@ label.btn{flex-wrap:nowrap;white-space:nowrap}
 .music-upload-list li.active{border-color:var(--gold);background:#fdf9ee}
 .music-upload-name{flex:1;min-width:0;text-align:left;background:none;border:0;font:inherit;font-weight:600;color:var(--forest);cursor:pointer;overflow-wrap:anywhere}
 .music-upload-name small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+/* 文字底板：祝福最多顯示 3 行，超出捲動（預覽/收件人；匯出完整不裁） */
+.design-text-scroll{max-height:calc(3 * 1.65em);overflow-y:auto;overscroll-behavior:contain;
+  pointer-events:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;scrollbar-color:rgba(232,207,158,.75) transparent;padding-right:4px}
+.design-text-scroll::-webkit-scrollbar{width:5px}
+.design-text-scroll::-webkit-scrollbar-thumb{background:rgba(232,207,158,.75);border-radius:99px}
+.design-text-scroll p{line-height:1.65;margin:.25em 0}
+.design-text-scroll p:first-child{margin-top:0}.design-text-scroll p:last-child{margin-bottom:0}
+.design-text-scroll a{color:inherit;pointer-events:auto}
+.design-text-quote{border-left:3px solid var(--gold);padding-left:.6em;font-style:italic;text-align:left}
+/* Tiptap 完整工具列 */
+.rich-toolbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;border:1px solid var(--line);
+  border-bottom:none;border-radius:12px 12px 0 0;background:#fbf6ea;padding:7px}
+.rich-btn{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);
+  border-radius:8px;background:#fff;cursor:pointer;color:var(--forest)}
+.rich-btn.active{background:var(--forest);color:#fdf8ec;border-color:var(--forest)}
+.rich-btn:disabled{opacity:.35;cursor:default}
+.rich-select{height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 6px;font-size:13.5px;max-width:118px}
+.rich-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.rich-colors{display:flex;flex-wrap:wrap;gap:5px;align-items:center;border:1px solid var(--line);
+  border-bottom:none;background:#fbf6ea;padding:0 7px 7px}
+.rich-colors-label{display:inline-flex;gap:3px;align-items:center;font-size:12.5px;color:var(--muted);margin-left:4px}
+.rich-swatch{width:24px;height:24px;border-radius:50%;border:1px solid rgba(23,48,40,.35);cursor:pointer;padding:0}
+.rich-color-input{width:30px;height:26px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:1px;cursor:pointer}
+.rich-link-row{display:flex;gap:6px;border:1px solid var(--line);border-bottom:none;background:#fbf6ea;padding:0 7px 7px}
+.rich-link-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.rich-editor-body{border-radius:0 0 12px 12px}
+.rich-editor-body .ProseMirror h1{font-size:1.6em;margin:.3em 0}
+.rich-editor-body .ProseMirror h2{font-size:1.35em;margin:.3em 0}
+.rich-editor-body .ProseMirror h3{font-size:1.15em;margin:.3em 0}
+.rich-editor-body .ProseMirror ul,.rich-editor-body .ProseMirror ol{margin:.3em 0;padding-left:1.4em}
+.rich-editor-body .ProseMirror blockquote{border-left:3px solid var(--gold);margin:.4em 0;padding-left:.7em;font-style:italic}
+.rich-editor-body .ProseMirror a{color:#7d2e35;text-decoration:underline}
+.letter-panel p{max-height:calc(3 * 1.7em);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.cabin-note{max-height:calc(3 * 1.6em);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.design-text-scroll.is-scrollable{mask-image:linear-gradient(to bottom,#000 calc(100% - 20px),transparent)}
+.rich-editor-body{background:#173028;color:#fdf8ec}
+.rich-editor-body .ProseMirror a{color:#ffd9dc}
+.rich-editor-body .ProseMirror ::selection{background:rgba(201,163,92,.55)}

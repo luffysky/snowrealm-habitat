@@ -36,6 +36,8 @@ export async function prepareAssets(product: Product, data: RenderData, design: 
   }
   const photo = data.photo ? await loadImage(data.photo).catch(() => null) : null;
   await ensureFontLoaded(design.text.font, `${data.recipient}${data.sender}${data.message}`);
+  for (const para of design.text.rich ?? []) for (const r of para.runs)
+    if (r.font) await ensureFontLoaded(r.font, r.text);
   return { bg, scene, stickers, photo, particles: createParticles(design.effects) };
 }
 
@@ -138,8 +140,10 @@ export function drawFrame(
   let nameSize = (unit * 0.058 * ts.size) / 100;
   let msgSize = (unit * 0.04 * ts.size) / 100;
   const nameText = `給 ${data.recipient}`;
+  type Mark = { bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean;
+    color?: string; highlight?: string; font?: string; sizeScale?: number; href?: string };
   type Row = { text: string; size: number; y: number; bold?: boolean; small?: boolean;
-    marks?: { bold?: boolean; italic?: boolean }[]; align?: string };
+    marks?: Mark[]; align?: string; quote?: boolean };
   const buildRows = (nSize: number, mSize: number): { rows: Row[]; totalH: number } => {
     const rows: Row[] = [];
     let cy = 0;
@@ -151,16 +155,22 @@ export function drawFrame(
     cy += gap;
     if (ts.rich?.length) {
       for (const para of ts.rich) {
-        const chars: { ch: string; bold?: boolean; italic?: boolean }[] = [];
-        for (const r of para.runs) for (const ch of r.text) chars.push({ ch, bold: r.bold, italic: r.italic });
-        const pSize = mSize * (para.sizeScale ?? 1);
+        const headScale = para.type === "heading" ? [1.6, 1.35, 1.15][(para.level ?? 2) - 1] : 1;
+        const pSize = mSize * (para.sizeScale ?? 1) * headScale;
+        const marker = para.type === "bullet" ? "• " : para.type === "ordered" ? `${para.index ?? 1}. ` : "";
+        const chars: ({ ch: string } & Mark)[] = [...marker].map((ch) => ({ ch, bold: true }));
+        for (const r of para.runs) for (const ch of r.text)
+          chars.push({ ch, bold: r.bold || para.type === "heading", italic: r.italic || para.type === "quote",
+            underline: r.underline, strike: r.strike, color: r.color, highlight: r.highlight,
+            font: r.font, sizeScale: r.sizeScale, href: r.href });
+        const maxScale = Math.max(1, ...chars.map((c) => c.sizeScale ?? 1));
         let line: typeof chars = [], lineW = 0;
-        const flush = () => { if (line.length) { cy += pSize * 1.6;
-          rows.push({ text: line.map((c) => c.ch).join(""), size: pSize, y: cy - pSize * 0.35,
-            marks: line, align: para.align }); line = []; lineW = 0; } };
+        const flush = () => { if (line.length) { cy += pSize * maxScale * 1.6;
+          rows.push({ text: line.map((c) => c.ch).join(""), size: pSize, y: cy - pSize * maxScale * 0.35,
+            marks: line, align: para.align, quote: para.type === "quote" }); line = []; lineW = 0; } };
         for (const c of chars) {
           if (c.ch === "\n") { flush(); continue; }
-          ctx.font = `${c.italic ? "italic " : ""}${c.bold ? "700 " : ""}${pSize}px ${fontStack(ts.font)}`;
+          ctx.font = `${c.italic ? "italic " : ""}${c.bold ? "700 " : ""}${pSize * (c.sizeScale ?? 1)}px ${fontStack(c.font ?? ts.font)}`;
           const cw = ctx.measureText(c.ch).width;
           if (lineW + cw > w * 0.84 && line.length) flush();
           line.push(c); lineW += cw;
@@ -207,11 +217,13 @@ export function drawFrame(
   const typed = anim === "typewriter" ? Math.floor(animT * cps) : totalChars;
   let charIdx = 0;
   for (const row of rows) {
-    const charFont = (i: number) => `${row.marks?.[i]?.italic ? "italic " : ""}${(row.bold || row.marks?.[i]?.bold) ? "700 " : ""}${row.size}px ${fontStack(ts.style === "ink" ? "hand" : ts.font)}`;
+    const charFont = (i: number) => `${row.marks?.[i]?.italic ? "italic " : ""}${(row.bold || row.marks?.[i]?.bold) ? "700 " : ""}${row.size * (row.marks?.[i]?.sizeScale ?? 1)}px ${fontStack(row.marks?.[i]?.font ?? (ts.style === "ink" ? "hand" : ts.font))}`;
     const widths = [...row.text].map((ch, i) => { ctx.font = charFont(i); return ctx.measureText(ch).width; });
     const rowW = widths.reduce((a, b) => a + b, 0);
     const align = row.align ?? ts.align;
-    let cx = align === "left" ? tx - w * 0.38 : align === "right" ? tx + w * 0.38 - rowW : tx - rowW / 2;
+    let cx = align === "left" || align === "justify" || row.quote ? tx - w * 0.38 : align === "right" ? tx + w * 0.38 - rowW : tx - rowW / 2;
+    if (row.quote) { ctx.save(); ctx.globalAlpha = reveal; ctx.fillStyle = "#c9a35c";
+      ctx.fillRect(tx - w * 0.41, row.y - row.size, Math.max(3, row.size * 0.12), row.size * 1.35); ctx.restore(); }
     [...row.text].forEach((ch, i) => {
       const gi = charIdx + i;
       let alpha = reveal, dy = 0;
@@ -222,12 +234,24 @@ export function drawFrame(
       if (alpha > 0) {
         ctx.font = charFont(i);
         ctx.globalAlpha = alpha;
+        const mk = row.marks?.[i];
+        if (mk?.highlight) { ctx.save(); ctx.shadowBlur = 0; ctx.fillStyle = mk.highlight;
+          ctx.beginPath(); ctx.roundRect(cx, row.y + dy - row.size * (mk.sizeScale ?? 1) * 0.95, widths[i], row.size * (mk.sizeScale ?? 1) * 1.25, 4); ctx.fill(); ctx.restore(); }
         applyTextStyle(ctx, ts.style ?? "classic", ch, cx, row.y + dy, row.size, ts.color, row.small);
+        if (mk?.color) ctx.fillStyle = mk.color;
+        else if (mk?.href) ctx.fillStyle = "#ffd9dc";
         if (ts.stroke && (ts.style ?? "classic") === "classic") {
           ctx.lineWidth = row.size / 9; ctx.strokeStyle = "rgba(23,48,40,0.9)";
           ctx.strokeText(ch, cx, row.y + dy);
         }
         ctx.fillText(ch, cx, row.y + dy);
+        const mk2 = row.marks?.[i];
+        if (mk2?.underline || mk2?.href || mk2?.strike) {
+          ctx.save(); ctx.shadowBlur = 0; ctx.strokeStyle = mk2.color ?? (mk2.href ? "#ffd9dc" : ts.color);
+          ctx.lineWidth = Math.max(1.5, row.size / 14); ctx.beginPath();
+          const ly = mk2.strike && !mk2.underline && !mk2.href ? row.y + dy - row.size * 0.32 : row.y + dy + row.size * 0.14;
+          ctx.moveTo(cx, ly); ctx.lineTo(cx + widths[i], ly); ctx.stroke(); ctx.restore();
+        }
       }
       cx += widths[i];
     });

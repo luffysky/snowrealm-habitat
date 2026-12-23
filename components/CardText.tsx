@@ -10,7 +10,9 @@ export default function CardText({ design, recipient, message, sender }: {
   design: CardDesign; recipient: string; message: string; sender: string;
 }) {
   const ts = design.text;
-  useEffect(() => { ensureFontLoaded(ts.font, `${recipient}${message}${sender}`); }, [ts.font, recipient, message, sender]);
+  useEffect(() => { ensureFontLoaded(ts.font, `${recipient}${message}${sender}`);
+    ts.rich?.forEach((para) => para.runs.forEach((r) => { if (r.font) ensureFontLoaded(r.font, r.text); }));
+  }, [ts.font, ts.rich, recipient, message, sender]);
   const anim = ts.anim ?? "none";
   const speed = ts.animSpeed ?? 50; // 10-100
   const lines = [`給 ${recipient}`, message, senderLine(sender)];
@@ -71,18 +73,33 @@ export default function CardText({ design, recipient, message, sender }: {
       textAlign: ts.align,
       fontFamily: ts.style === "ink" ? fontStack("hand") : fontStack(ts.font),
       color: ts.color,
-      fontSize: `calc(min(4.6cqw, 36px) * ${ts.size} / 100 * ${Math.max(0.68, Math.min(1, 40 / Math.max(18, message.length + (ts.rich ? (ts.rich.length - 1) * 10 + ts.rich.reduce((n, p) => n + Math.max(0, (p.sizeScale ?? 1) - 1) * 16, 0) : 0))))} )`,
+      fontSize: `calc(min(4.6cqw, 36px) * ${ts.size} / 100)`,
       textShadow: ts.shadow && (ts.style ?? "classic") === "classic" ? "0 2px 14px rgba(0,0,0,.6)" : undefined,
       WebkitTextStroke: ts.stroke && (ts.style ?? "classic") === "classic" ? "1px rgba(23,48,40,.85)" : undefined,
     }}>
       {renderLine(lines[0], "design-text-name")}
-      {ts.rich?.length && anim === "none" ? ts.rich.map((para, i) => (
-        <p key={i} style={{ textAlign: para.align ?? ts.align, fontSize: `${para.sizeScale ?? 1}em` }}>
-          {para.runs.map((r, j) => (
-            <span key={j} style={{ fontWeight: r.bold ? 700 : undefined, fontStyle: r.italic ? "italic" : undefined }}>{r.text}</span>
-          ))}
-        </p>
-      )) : <p>{renderLine(lines[1], "")}</p>}
+      <div className={`design-text-scroll${message.length > 50 ? " is-scrollable" : ""}`} tabIndex={0} aria-label="祝福內容，可上下捲動閱讀">
+      {ts.rich?.length && anim === "none" ? ts.rich.map((para, i) => {
+        const scale = (para.sizeScale ?? 1) * (para.type === "heading" ? [1.6, 1.35, 1.15][(para.level ?? 2) - 1] : 1);
+        const marker = para.type === "bullet" ? "• " : para.type === "ordered" ? `${para.index ?? i + 1}. ` : "";
+        return (
+        <p key={i} className={para.type === "quote" ? "design-text-quote" : undefined}
+          style={{ textAlign: para.align ?? ts.align, fontSize: `${scale}em`,
+            fontWeight: para.type === "heading" ? 700 : undefined }}>
+          {marker}
+          {para.runs.map((r, j) => {
+            const style = { fontWeight: r.bold ? 700 : undefined, fontStyle: r.italic ? "italic" : undefined,
+              textDecoration: [r.underline || r.href ? "underline" : "", r.strike ? "line-through" : ""].filter(Boolean).join(" ") || undefined,
+              color: r.color, backgroundColor: r.highlight, borderRadius: r.highlight ? 4 : undefined,
+              fontFamily: r.font ? fontStack(r.font) : undefined,
+              fontSize: r.sizeScale && r.sizeScale !== 1 ? `${r.sizeScale}em` : undefined } as const;
+            return r.href
+              ? <a key={j} href={r.href} target="_blank" rel="noopener noreferrer" style={style}>{r.text}</a>
+              : <span key={j} style={style}>{r.text}</span>;
+          })}
+        </p> );
+      }) : <p>{renderLine(lines[1], "")}</p>}
+      </div>
       <small>{renderLine(lines[2], "")}</small>
     </div>
   );

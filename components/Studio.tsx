@@ -204,7 +204,7 @@ export default function Studio({ product }: { product: Product }) {
         <label>寄件人名字
           <input value={sender} onChange={(e) => setSender(e.target.value)} maxLength={40} placeholder="你的名字" required />
         </label>
-        <div className="rich-field"><span className="rich-label">祝福語（可粗體/斜體/段落/對齊/字級）</span>
+        <div className="rich-field"><span className="rich-label">祝福語（完整富文字：標題/字體/顏色/清單/連結）</span>
           <RichEditor value={message} rich={design.text.rich}
             onChange={(plain, rich) => { setMessage(plain); setDesign({ ...design, text: { ...design.text, rich } }); }} />
         </div>
