@@ -38,6 +38,7 @@ export default function RichEditor({ value, rich, onChange }: {
   onChange: (plain: string, rich: RichDoc) => void;
 }) {
   const lastPlain = useRef(value);
+  const lastRich = useRef(JSON.stringify(rich ?? null));
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const editor = useEditor({
@@ -57,24 +58,42 @@ export default function RichEditor({ value, rich, onChange }: {
       const r = capRich(tiptapToRich(editor.getJSON()));
       const plain = richToPlain(r);
       lastPlain.current = plain;
+      lastRich.current = JSON.stringify(r);
       onChange(plain, r);
     },
   });
   useEffect(() => {
-    if (editor && value !== lastPlain.current) {
-      lastPlain.current = value;
-      // 草稿還原帶 rich 時還原完整格式；套模板（rich 已清）才用純文字
-      editor.commands.setContent(
-        rich?.length && richToPlain(rich) === value ? richToTiptap(rich, value) : richToTiptap(undefined, value),
-        { emitUpdate: false });
-    }
+    if (!editor) return;
+    // 外部變化（草稿還原、套模板、AI 套用）才同步進編輯器；自己 onUpdate 發出的不重設，
+    // 否則游標/選取會被洗掉。只比 value 不夠：草稿還原時文字相同、只有 rich（字體等）不同，
+    // 編輯器會停在無格式狀態，跟預覽分家，下一次編輯就把字體洗掉。
+    const richJson = JSON.stringify(rich ?? null);
+    if (value === lastPlain.current && richJson === lastRich.current) return;
+    lastPlain.current = value;
+    lastRich.current = richJson;
+    editor.commands.setContent(
+      rich?.length && richToPlain(rich) === value ? richToTiptap(rich, value) : richToTiptap(undefined, value),
+      { emitUpdate: false });
   }, [value, rich, editor]);
   if (!editor) return <textarea value={value} readOnly rows={3} aria-label="祝福語" />;
   const btn = (active: boolean) => `rich-btn${active ? " active" : ""}`;
   const block = editor.isActive("heading", { level: 1 }) ? "h1"
     : editor.isActive("heading", { level: 2 }) ? "h2"
     : editor.isActive("heading", { level: 3 }) ? "h3" : "p";
-  const curFont = fontCatalog.find((f) => editor.isActive("textStyle", { fontFamily: f.family }))?.id ?? "";
+  // 游標停在段首等位置時 isActive 偵測不到字體，下拉會誤顯示預設；
+  // 偵測不到就退回文件裡實際套用的字體。
+  const curFont = fontCatalog.find((f) => editor.isActive("textStyle", { fontFamily: f.family }))?.id
+    ?? rich?.flatMap((p) => p.runs).find((r) => r.font)?.font ?? "";
+  // 沒選取文字時，Tiptap 的 mark 指令只影響「之後打的字」，現有文字不變、
+  // 下拉也會被控制值拉回預設。改為：空選取 → 套用整段祝福，再還原游標位置
+  //（還原很重要，否則全選狀態下打字會把整段洗掉）。
+  const applyMark = (fn: (chain: ReturnType<NonNullable<typeof editor>["chain"]>) => ReturnType<NonNullable<typeof editor>["chain"]>) => {
+    // 不要 chain().focus()：focus 是非同步的，會在套用後把選取重置、標記被洗掉
+    //（直接點下拉選字體、編輯器未聚焦時必現）。直接對文件下指令即可。
+    const { from, to, empty } = editor.state.selection;
+    if (!empty) { fn(editor.chain()).run(); return; }
+    fn(editor.chain().selectAll()).setTextSelection({ from, to }).run();
+  };
   const applyLink = () => {
     const href = safeHref(linkUrl.trim().match(/^https?:\/\//) ? linkUrl.trim() : `https://${linkUrl.trim()}`);
     if (href) editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
@@ -92,15 +111,15 @@ export default function RichEditor({ value, rich, onChange }: {
         </select>
         <select aria-label="字體" value={curFont} className="rich-select"
           onChange={(e) => { const f = fontCatalog.find((x) => x.id === e.target.value);
-            if (!f) editor.chain().focus().unsetFontFamily().run();
-            else { ensureFontLoaded(f.id); editor.chain().focus().setFontFamily(f.family).run(); } }}>
+            if (!f) applyMark((c) => c.unsetFontFamily());
+            else { ensureFontLoaded(f.id, editor.getText()); applyMark((c) => c.setFontFamily(f.family)); } }}>
           <option value="">預設字體</option>
           {fontCatalog.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
         </select>
         <select aria-label="字級" value="" className="rich-select"
           onChange={(e) => { const s = Number(e.target.value);
-            if (s === 1) editor.chain().focus().unsetFontSize().run();
-            else if (s) editor.chain().focus().setFontSize(`${Math.round(s * 16)}px`).run(); }}>
+            if (s === 1) applyMark((c) => c.unsetFontSize());
+            else if (s) applyMark((c) => c.setFontSize(`${Math.round(s * 16)}px`)); }}>
           <option value="">字級</option>
           {SIZES.map((s) => <option key={s} value={s}>{s === 0.85 ? "小" : s === 1 ? "中" : s === 1.25 ? "大" : s === 1.5 ? "特大" : "超大"}</option>)}
         </select>
@@ -143,15 +162,15 @@ export default function RichEditor({ value, rich, onChange }: {
         <span className="rich-colors-label"><Type size={13} /> 顏色</span>
         {COLORS.map((c) => (
           <button key={c} type="button" className="rich-swatch" style={{ background: c }} aria-label={`文字顏色 ${c}`} title={c}
-            onClick={() => editor.chain().focus().setColor(c).run()} />))}
+            onClick={() => applyMark((ch) => ch.setColor(c))} />))}
         <input type="color" aria-label="自訂文字顏色" className="rich-color-input"
-          onChange={(e) => editor.chain().focus().setColor(e.target.value).run()} />
-        <button type="button" className="chip" onClick={() => editor.chain().focus().unsetColor().run()}>預設色</button>
+          onChange={(e) => applyMark((ch) => ch.setColor(e.target.value))} />
+        <button type="button" className="chip" onClick={() => applyMark((ch) => ch.unsetColor())}>預設色</button>
         <span className="rich-colors-label"><Highlighter size={13} /> 高亮</span>
         {HIGHLIGHTS.map((c) => (
           <button key={c} type="button" className="rich-swatch" style={{ background: c }} aria-label={`高亮 ${c}`} title={c}
-            onClick={() => editor.chain().focus().toggleHighlight({ color: c }).run()} />))}
-        <button type="button" className="chip" onClick={() => editor.chain().focus().unsetHighlight().run()}>去高亮</button>
+            onClick={() => applyMark((ch) => ch.toggleHighlight({ color: c }))} />))}
+        <button type="button" className="chip" onClick={() => applyMark((ch) => ch.unsetHighlight())}>去高亮</button>
       </div>
       {linkOpen && (
         <div className="rich-link-row">
