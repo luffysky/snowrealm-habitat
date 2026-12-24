@@ -336,6 +336,23 @@ function Decorate({ step, occasion, scene, onComplete }: StageProps & { scene: s
     setSelected(null);
   };
 
+  // 觸控拖放：裝飾盤在舞台外，implicit pointer capture 會把事件送回按鈕，
+  // 舞台的 onPointerMove/Up 收不到 → 改 window 層級監聽
+  useEffect(() => {
+    if (!drag) return;
+    const move = (e: PointerEvent) => setDrag((d) => d ? { ...d, ...stagePos(e as unknown as React.PointerEvent) } : d);
+    const up = (e: PointerEvent) => drop(e as unknown as React.PointerEvent);
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag?.type, drag?.moveId]);
+
   const lightUp = () => {
     setLit(true);
     setTimeout(() => onComplete(), 1600);
@@ -383,8 +400,7 @@ function Decorate({ step, occasion, scene, onComplete }: StageProps & { scene: s
         {tray.map((type) => (
           <button key={type} type="button" aria-label={`裝飾 ${type}`}
             className={`ip-tray-item${selected === type ? " selected" : ""}`}
-            onPointerDown={(e) => { setSelected(type); setDrag({ type, x: 50, y: 50 }); e.preventDefault(); }}
-            onClick={() => setSelected(selected === type ? null : type)}>
+            onPointerDown={(e) => { setSelected(type); setDrag({ type, x: 50, y: 50 }); e.preventDefault(); }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={stickerSrc(type)} alt="" draggable={false} />
           </button>
@@ -748,7 +764,7 @@ function CatchGifts({ step, occasion, onComplete }: StageProps) {
         {items.map((it) => (
           <span key={it.id} className="ip-falling" style={{ left: `${it.x}%`, top: `${it.y}%` }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={stickerSrc(it.kind === "gift" ? (occasion === "new-year" ? "red-envelope" : "gift") : "snowball")} alt="" draggable={false} />
+            <img src={stickerSrc(it.kind === "gift" ? (occasion === "new-year" ? "red-envelope" : "gift") : "snowflake")} alt="" draggable={false} />
           </span>
         ))}
         <span className="ip-basket" style={{ left: `${basketX}%` }}>

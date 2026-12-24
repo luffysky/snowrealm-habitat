@@ -535,7 +535,8 @@ html,body{overflow-x:clip}
 .ip-door.open{transform:perspective(600px) rotateY(-58deg);transform-origin:left;background:linear-gradient(180deg,#fdf3e3,#e8cf9e);color:var(--wine)}
 .ip-door-knob{position:absolute;right:16px;top:52%;width:14px;height:14px;border-radius:50%;background:var(--gold)}
 .ip-door-num{font-size:30px;font-weight:700}
-.ip-decorate{min-height:460px}
+.ip-decorate{min-height:0;aspect-ratio:3/4;max-height:72dvh;margin:0 auto;width:min(100%,54dvh)}
+.ip-decorate .ip-scene{object-fit:cover;object-position:center}
 .ip-placed{position:absolute;width:64px;height:64px;margin:-32px;z-index:4;cursor:grab;touch-action:none}
 .ip-placed img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4));pointer-events:none}
 .ip-placed.selected{outline:2px dashed var(--gold);outline-offset:3px;border-radius:12px}
@@ -570,11 +571,11 @@ html,body{overflow-x:clip}
 .ip-snow-body{position:absolute;left:50%;bottom:128px;width:150px;height:138px;margin-left:-75px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#ffffff,#e3edf6 70%,#c2d4e4);animation:ip-drop .45s}
 .ip-snow-head{position:absolute;left:50%;bottom:238px;width:104px;height:98px;margin-left:-52px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#ffffff,#e8f1f8 70%,#c9dae9);animation:ip-drop .45s;z-index:3}
 @keyframes ip-drop{from{transform:translateY(-46px);opacity:0}to{transform:none;opacity:1}}
-.acc-eye{position:absolute;top:38%;width:10px;height:10px;border-radius:50%;background:#22303c}
+.acc-eye{position:absolute;top:38%;width:10px;height:10px;border-radius:50%;background:#22303c;z-index:5}
 .acc-eye.left{left:32%}.acc-eye.right{right:32%}
-.acc-nose{position:absolute;left:50%;top:50%;width:0;height:0;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:34px solid #e8762c}
-.acc-hat{position:absolute;left:50%;top:-34px;width:86px;margin-left:-43px;transform:rotate(-7deg)}
-.acc-scarf{position:absolute;left:50%;bottom:-26px;width:104px;margin-left:-52px}
+.acc-nose{position:absolute;left:50%;top:50%;z-index:5;width:0;height:0;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:34px solid #e8762c}
+.acc-hat{position:absolute;left:50%;top:-52px;width:78px;height:64px;margin-left:-39px;object-fit:cover;object-position:50% 18%;transform:rotate(-7deg);z-index:4}
+.acc-scarf{position:absolute;left:50%;bottom:-34px;width:96px;height:52px;margin-left:-48px;object-fit:cover;object-position:50% 8%;z-index:4}
 .acc-arm{position:absolute;top:34%;width:74px;height:7px;border-radius:99px;background:#6b4a2f}
 .acc-arm.left{right:88%;transform:rotate(32deg);transform-origin:right}
 .acc-arm.right{left:88%;transform:rotate(-32deg);transform-origin:left}
@@ -849,3 +850,12 @@ label.btn{flex-wrap:nowrap;white-space:nowrap}
 .rich-editor-body{background:#173028;color:#fdf8ec}
 .rich-editor-body .ProseMirror a{color:#ffd9dc}
 .rich-editor-body .ProseMirror ::selection{background:rgba(201,163,92,.55)}
+
+/* 音樂浮條不遮互動按鈕：闖關時縮到右上，只留播放/縮小/關閉 */
+body:has(.interaction-player) .global-player{left:auto;right:10px;transform:none;bottom:auto;top:calc(78px + env(safe-area-inset-top));padding:4px 8px;gap:2px}
+body:has(.interaction-player) .global-player .player-title,
+body:has(.interaction-player) .global-player .player-seek,
+body:has(.interaction-player) .global-player button[aria-label="上一首"],
+body:has(.interaction-player) .global-player button[aria-label="下一首"]{display:none}
+body:has(.interaction-player) .player-ball{bottom:auto;top:calc(78px + env(safe-area-inset-top))}
+.interaction-player{padding-bottom:24px}
