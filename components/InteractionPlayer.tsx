@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Gift, Lightbulb, Mic, RotateCcw, Sparkles, Star, Trash2, Volume2, VolumeX } from "lucide-react";
 import {
-  normalizePlan, answerMatches, findFeedback,
+  normalizePlan, answerMatches, findFeedback, findDirection,
   type InteractionPlan, type InteractionStep,
 } from "@/lib/interactions";
 import { stickerSrc } from "@/lib/design";
@@ -228,24 +228,44 @@ function FindHidden({ step, occasion, scene, onComplete }: StageProps & { scene:
   const [msg, setMsg] = useState("點一點畫面找找看");
   const [found, setFound] = useState(false);
   const [marks, setMarks] = useState<{ x: number; y: number }[]>([]);
+  const [misses, setMisses] = useState(0);
+  // 舞台比例跟場景圖一致，cover 不裁切，藏寶座標才跟設計器設定對得上
+  const [aspect, setAspect] = useState(0.75);
   const tap = (e: React.PointerEvent<HTMLDivElement>) => {
     if (found) return;
     const r = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 100;
     const y = ((e.clientY - r.top) / r.height) * 100;
     setMarks((m) => [...m.slice(-5), { x, y }]);
-    const dist = Math.hypot(x - step.targetX, (y - step.targetY) * 1.25);
+    // 用實際像素距離換算成舞台寬度百分比，橫直向同等對待
+    const dxPx = ((step.targetX - x) / 100) * r.width;
+    const dyPx = ((step.targetY - y) / 100) * r.height;
+    const dist = (Math.hypot(dxPx, dyPx) / r.width) * 100;
     const fb = findFeedback(dist);
     if (fb === "found") {
       setFound(true); setMsg("找到了！");
       setTimeout(() => onComplete(), 800);
-    } else setMsg(fb === "hot" ? "很熱了，就在附近！" : fb === "warm" ? "有點溫，方向對了" : "好冷，再找找別處");
+    } else {
+      setMisses((n) => n + 1);
+      const dir = findDirection(step.targetX - x, step.targetY - y);
+      setMsg(fb === "hot" ? `很熱了，就在附近，${dir}！` : fb === "warm" ? `有點溫，${dir}` : `好冷，${dir}`);
+    }
   };
   return (
-    <div className="ip-stage" onPointerDown={tap} role="button" aria-label="在畫面中尋找隱藏寶物">
+    <div className="ip-stage ip-find" onPointerDown={tap} role="button" aria-label="在畫面中尋找隱藏寶物"
+      style={{ aspectRatio: String(aspect), ["--ip-aspect" as string]: aspect }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="ip-scene" src={scene} alt="" draggable={false} />
+      <img className="ip-scene" src={scene} alt="" draggable={false}
+        onLoad={(e) => {
+          const img = e.currentTarget;
+          if (img.naturalWidth && img.naturalHeight) {
+            setAspect(Math.max(0.5, Math.min(2, img.naturalWidth / img.naturalHeight)));
+          }
+        }} />
       {marks.map((m, i) => <span key={i} className="ip-mark" style={{ left: `${m.x}%`, top: `${m.y}%` }} />)}
+      {!found && misses >= 6 && (
+        <span className="ip-find-hint" style={{ left: `${step.targetX}%`, top: `${step.targetY}%` }} aria-hidden="true" />
+      )}
       {found && (
         <span className="ip-found" style={{ left: `${step.targetX}%`, top: `${step.targetY}%` }}>
           {occasion === "new-year"

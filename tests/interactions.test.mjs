@@ -53,3 +53,13 @@ test('find feedback tiers', () => {
   assert.equal(findFeedback(30), 'warm');
   assert.equal(findFeedback(60), 'cold');
 });
+
+test('find hit radius generous + direction hints', async () => {
+  const { findDirection } = await import('../lib/interactions.mjs');
+  assert.equal(findFeedback(17), 'found');
+  assert.equal(findFeedback(17.1), 'hot');
+  assert.equal(findDirection(25, 5), '往右邊找');
+  assert.equal(findDirection(-20, -20), '往左上找');
+  assert.equal(findDirection(0, 30), '往下面找');
+  assert.equal(findDirection(2, -3), '就在這附近');
+});

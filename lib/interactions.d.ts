@@ -16,3 +16,4 @@ export function emptyPlan(): InteractionPlan;
 export function normalizePlan(plan: unknown): InteractionPlan;
 export function answerMatches(input: string, answer: string): boolean;
 export function findFeedback(distPct: number): "found" | "hot" | "warm" | "cold";
+export function findDirection(dx: number, dy: number): string;

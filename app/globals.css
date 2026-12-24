@@ -859,3 +859,8 @@ body:has(.interaction-player) .global-player button[aria-label="上一首"],
 body:has(.interaction-player) .global-player button[aria-label="下一首"]{display:none}
 body:has(.interaction-player) .player-ball{bottom:auto;top:calc(78px + env(safe-area-inset-top))}
 .interaction-player{padding-bottom:24px}
+
+/* 找隱藏寶物：舞台比例跟場景圖一致（座標不被 cover 裁切偏移）；多次未中給微光提示 */
+.ip-find{min-height:0;width:min(100%,calc(72dvh * var(--ip-aspect,.75)));margin:0 auto}
+.ip-find-hint{position:absolute;width:54px;height:54px;margin:-27px;border-radius:50%;pointer-events:none;z-index:4;background:radial-gradient(circle,rgba(255,233,168,.55),rgba(255,233,168,0) 70%);animation:ip-hint-pulse 1.6s ease-in-out infinite}
+@keyframes ip-hint-pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:.9;transform:scale(1.15)}}
