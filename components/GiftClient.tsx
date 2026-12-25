@@ -129,7 +129,7 @@ export default function GiftClient({ giftId }: { giftId: string }) {
       <div className="gift-revealed">
         <span className="eyebrow">SnowRealm Cards · 專屬禮物</span>
         <h1>{product.name}</h1>
-        <Experience product={product} data={payload} giftId={giftId} autoOpen design={payload.design} hideCollect={!benefitsAllowed(decision)} />
+        <Experience product={product} data={payload} giftId={giftId} autoOpen design={payload.design} shareUrl={typeof window !== "undefined" ? window.location.href : null} hideCollect={!benefitsAllowed(decision)} />
         {payload.design?.voiceDataUrl && (
           <div className="voice-box"><p>寄件人的語音留言</p><audio controls src={payload.design.voiceDataUrl} /></div>
         )}

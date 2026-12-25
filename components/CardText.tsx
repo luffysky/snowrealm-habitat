@@ -100,6 +100,7 @@ export default function CardText({ design, recipient, message, sender }: {
         </p> );
       }) : <p>{renderLine(lines[1], "")}</p>}
       </div>
+      {message.length > 50 && <span className="design-text-scroll-hint" aria-hidden="true">上下划看完整祝福</span>}
       <small>{renderLine(lines[2], "")}</small>
     </div>
   );

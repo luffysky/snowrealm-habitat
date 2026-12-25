@@ -22,6 +22,7 @@ export interface ExperienceData {
   sender: string;
   message: string;
   photo?: string | null;
+  shareUrl?: string | null;
 }
 
 const demoData: ExperienceData = {
@@ -31,11 +32,12 @@ const demoData: ExperienceData = {
 };
 
 export default function Experience({
-  product, data = demoData, giftId, autoOpen = false, design, interactiveStickers, onStickerMove, selectedSticker, onSelectSticker, previewMode, hideCollect, ...dp
+  product, data = demoData, giftId, autoOpen = false, design, interactiveStickers, onStickerMove, selectedSticker, onSelectSticker, previewMode, hideCollect, shareUrl, ...dp
 }: {
   product: Product;
   data?: ExperienceData;
   giftId?: string;
+  shareUrl?: string | null; // 專屬禮物連結：長文封面匯出附 QR 引導收件人自己划
   autoOpen?: boolean;
   design?: CardDesign;
   previewMode?: boolean;
@@ -56,11 +58,11 @@ export default function Experience({
         onDone={() => setInteractionsDone(true)} />
     );
   }
-  if (product.kind === "static") return <StaticCard product={product} data={data} giftId={giftId} design={d} hideCollect={hideCollect}
+  if (product.kind === "static") return <StaticCard product={product} data={{ ...data, shareUrl }} giftId={giftId} design={d} hideCollect={hideCollect}
     interactiveStickers={interactiveStickers} onStickerMove={onStickerMove} selectedSticker={selectedSticker} onSelectSticker={onSelectSticker} />;
-  if (product.kind === "dynamic") return <DynamicCard product={product} data={data} giftId={giftId} autoOpen={autoOpen} design={d} hideCollect={hideCollect}
+  if (product.kind === "dynamic") return <DynamicCard product={product} data={{ ...data, shareUrl }} giftId={giftId} autoOpen={autoOpen} design={d} hideCollect={hideCollect}
     interactiveStickers={interactiveStickers} onStickerMove={onStickerMove} selectedSticker={selectedSticker} onSelectSticker={onSelectSticker} />;
-  return <CabinWorld product={product} data={data} giftId={giftId} design={d} hideCollect={hideCollect} {...dp} />;
+  return <CabinWorld product={product} data={{ ...data, shareUrl }} giftId={giftId} design={d} hideCollect={hideCollect} {...dp} />;
 }
 
 type DesignProps = {
@@ -127,7 +129,7 @@ function StaticCard({ product, data, giftId, design, ...dp }: { product: Product
         <DesignLayers design={design} data={data} fallbackImage={product.image} {...dp} />
       </div>
       <div className="experience-actions">
-        <button className="btn" onClick={() => downloadPng(product, data, design)}><Download size={17} /> 下載 PNG 賀卡</button>
+        <button className="btn" onClick={() => downloadPng(product, data, design)}><Download size={17} /> 下載 PNG 封面</button>
         {!dp.hideCollect && <CollectButton product={product} data={data} giftId={giftId} design={design} />}
       </div>
       <ExportPanel product={product} data={data} design={design} />
@@ -173,7 +175,7 @@ function DynamicCard({ product, data, giftId, autoOpen, design, ...dp }: { produ
         <button className="btn ghost" onClick={toggle}>
           {playing ? <VolumeX size={17} /> : <Music size={17} />} {playing ? "關閉音樂" : "播放音樂"}
         </button>
-        {opened && <button className="btn" onClick={() => downloadPng(product, data, design)}><Download size={17} /> 下載 PNG</button>}
+        {opened && <button className="btn" onClick={() => downloadPng(product, data, design)}><Download size={17} /> 下載 PNG 封面</button>}
         {opened && !dp.hideCollect && <CollectButton product={product} data={data} giftId={giftId} design={design} />}
       </div>
       <ExportPanel product={product} data={data} design={design} />

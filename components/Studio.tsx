@@ -96,7 +96,7 @@ export default function Studio({ product }: { product: Product }) {
   const createGift = async () => {
     setError("");
     if (mode === "local") {
-      setError("本機模式不建立連結：請用預覽下方匯出 PNG/GIF/影片，自己用 LINE 等傳送給收件人。");
+      setError("本機模式不建立連結：請用預覽下方匯出封面，自己用 LINE 等傳送。長祝福想讓收件人自己划完整內容，請改用模式 B/C 建立專屬連結或 QR。");
       return;
     }
     if (hasLocalMedia && !consent) {
@@ -334,7 +334,7 @@ export default function Studio({ product }: { product: Product }) {
           <label className={mode === "local" ? "mode-option active" : "mode-option"}>
             <input type="radio" name="mode" checked={mode === "local"} onChange={() => setMode("local")} />
             <span><HardDrive size={16} /> <strong>A. 本機收藏 / 匯出</strong>
-              <small>媒體只在本機。用預覽下方匯出 PNG/GIF/影片，自己用 LINE 等傳送；收件人看檔案，沒有互動世界。</small></span>
+              <small>媒體只在本機。用預覽下方匯出 PNG/GIF/影片封面，自己用 LINE 等傳送；長祝福匯出只放前 3 行封面，完整內容要讓收件人自己划就用連結/QR（模式 B/C）。</small></span>
           </label>
           <label className={mode === "embed" ? "mode-option active" : "mode-option"}>
             <input type="radio" name="mode" checked={mode === "embed"} onChange={() => setMode("embed")} />
@@ -369,6 +369,7 @@ export default function Studio({ product }: { product: Product }) {
         {created && (
           <div className="created-box" role="status">
             <h3>禮物建立好了</h3>
+            <p className="privacy-note">長祝福不用擠進圖片：把連結或下方 QR 分享小卡傳給收件人，他點開後在卡片裡自己上下划看完整祝福（文字區 3 行捲動）。預覽下方再匯出 PNG/GIF 封面會自動附上 QR。</p>
             <label>專屬禮物連結
               <span className="copy-row">
                 <input readOnly value={created.link} onFocus={(e) => e.target.select()} />
@@ -422,7 +423,7 @@ export default function Studio({ product }: { product: Product }) {
       </form>
       <div className="studio-preview">
         <span className="eyebrow">即時預覽 · {product.kindLabel}（貼紙可直接拖曳）</span>
-        <Experience product={product} data={data} design={design} autoOpen previewMode
+        <Experience product={product} data={data} design={design} autoOpen previewMode shareUrl={created?.link ?? null}
           interactiveStickers onSelectSticker={setSelectedSticker} selectedSticker={selectedSticker}
           onStickerMove={(uid, x, y) => setDesign({
             ...design,

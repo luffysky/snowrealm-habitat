@@ -864,3 +864,5 @@ body:has(.interaction-player) .player-ball{bottom:auto;top:calc(78px + env(safe-
 .ip-find{min-height:0;width:min(100%,calc(72dvh * var(--ip-aspect,.75)));margin:0 auto}
 .ip-find-hint{position:absolute;width:54px;height:54px;margin:-27px;border-radius:50%;pointer-events:none;z-index:4;background:radial-gradient(circle,rgba(255,233,168,.55),rgba(255,233,168,0) 70%);animation:ip-hint-pulse 1.6s ease-in-out infinite}
 @keyframes ip-hint-pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:.9;transform:scale(1.15)}}
+
+.design-text-scroll-hint{display:block;font-size:.72em;letter-spacing:.14em;opacity:.9;margin-top:.55em;text-shadow:0 1px 8px rgba(0,0,0,.7)}

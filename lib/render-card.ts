@@ -4,8 +4,9 @@ import { fontStack, stickerSrc, type CardDesign } from "./design";
 import { createParticles, drawEffects } from "./effects-engine";
 import { ensureFontLoaded } from "./fonts";
 import { senderLine } from "./sender-line.mjs";
+import { COVER_MAX_LINES, shouldCoverExport, coverHint } from "./cover-export.mjs";
 
-export interface RenderData { recipient: string; sender: string; message: string; photo?: string | null }
+export interface RenderData { recipient: string; sender: string; message: string; photo?: string | null; shareUrl?: string | null }
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
   const img = new Image();
@@ -20,6 +21,7 @@ export interface PreparedAssets {
   scene?: HTMLImageElement | null; // 沉浸式相框模式的場景圖
   stickers: Map<string, HTMLImageElement>;
   photo: HTMLImageElement | null;
+  qr: HTMLImageElement | null; // 長文封面引導 QR（只含禮物連結，不含領取碼）
   particles: ReturnType<typeof createParticles>;
 }
 
@@ -38,7 +40,19 @@ export async function prepareAssets(product: Product, data: RenderData, design: 
   await ensureFontLoaded(design.text.font, `${data.recipient}${data.sender}${data.message}`);
   for (const para of design.text.rich ?? []) for (const r of para.runs)
     if (r.font) await ensureFontLoaded(r.font, r.text);
-  return { bg, scene, stickers, photo, particles: createParticles(design.effects) };
+  let qr: HTMLImageElement | null = null;
+  if (data.shareUrl && data.message.trim().length > 50) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const QRCode = (await import("qrcode" as any)).default;
+      const url = await QRCode.toDataURL(data.shareUrl, {
+        errorCorrectionLevel: data.shareUrl.length > 200 ? "L" : "M", margin: 1, width: 480,
+        color: { dark: "#173028", light: "#fffaf0" },
+      });
+      qr = await loadImage(url);
+    } catch { qr = null; /* 連結太長塞不進 QR 時只顯示文字引導，不假裝有 QR */ }
+  }
+  return { bg, scene, stickers, photo, qr, particles: createParticles(design.effects) };
 }
 
 function drawCover(
@@ -143,7 +157,7 @@ export function drawFrame(
   type Mark = { bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean;
     color?: string; highlight?: string; font?: string; sizeScale?: number; href?: string };
   type Row = { text: string; size: number; y: number; bold?: boolean; small?: boolean;
-    marks?: Mark[]; align?: string; quote?: boolean };
+    marks?: Mark[]; align?: string; quote?: boolean; kind?: "name" | "message" | "hint" | "sender" };
   const buildRows = (nSize: number, mSize: number): { rows: Row[]; totalH: number } => {
     const rows: Row[] = [];
     let cy = 0;
@@ -151,7 +165,7 @@ export function drawFrame(
     const pushRow = (text: string, size: number, lineH: number, extra?: object) => {
       cy += lineH; rows.push({ text, size, y: cy - lineH * 0.22, ...extra });
     };
-    pushRow(nameText, nSize, nSize * 1.35, { bold: true });
+    pushRow(nameText, nSize, nSize * 1.35, { bold: true, kind: "name" });
     cy += gap;
     if (ts.rich?.length) {
       for (const para of ts.rich) {
@@ -167,7 +181,7 @@ export function drawFrame(
         let line: typeof chars = [], lineW = 0;
         const flush = () => { if (line.length) { cy += pSize * maxScale * 1.6;
           rows.push({ text: line.map((c) => c.ch).join(""), size: pSize, y: cy - pSize * maxScale * 0.35,
-            marks: line, align: para.align, quote: para.type === "quote" }); line = []; lineW = 0; } };
+            marks: line, align: para.align, quote: para.type === "quote", kind: "message" }); line = []; lineW = 0; } };
         for (const c of chars) {
           if (c.ch === "\n") { flush(); continue; }
           ctx.font = `${c.italic ? "italic " : ""}${c.bold ? "700 " : ""}${pSize * (c.sizeScale ?? 1)}px ${fontStack(c.font ?? ts.font)}`;
@@ -179,14 +193,34 @@ export function drawFrame(
       }
     } else {
       ctx.font = `${mSize}px ${fontStack(ts.font)}`;
-      for (const line of wrapText(ctx, data.message, w * 0.84)) pushRow(line, mSize, mSize * 1.5);
+      for (const line of wrapText(ctx, data.message, w * 0.84)) pushRow(line, mSize, mSize * 1.5, { kind: "message" });
     }
     cy += gap;
-    pushRow(senderLine(data.sender), mSize * 0.85, mSize * 0.85 * 1.4, { small: true });
+    pushRow(senderLine(data.sender), mSize * 0.85, mSize * 0.85 * 1.4, { small: true, kind: "sender" });
     return { rows, totalH: cy };
   };
   const maxH = h * 0.62;
   let built = buildRows(nameSize, msgSize);
+  // 長文封面模式：只留前 3 行＋引導列，字級維持可讀，不再縮字把全文擠進圖裡。
+  // 完整祝福在專屬連結/QR 的互動卡裡，收件人自己上下划（文字區 3 行捲動）。
+  const messageRows = built.rows.filter((r) => r.kind === "message");
+  const isCover = shouldCoverExport(data.message, messageRows.length);
+  if (isCover) {
+    const kept = built.rows.filter((r) => r.kind !== "message").slice(0, 1)
+      .concat(messageRows.slice(0, COVER_MAX_LINES));
+    const lastMsg = kept[kept.length - 1];
+    if (lastMsg && !lastMsg.text.endsWith("…")) lastMsg.text += " …";
+    kept.push({ text: coverHint(Boolean(assets.qr)), size: msgSize * 0.82, y: 0, bold: true, small: true, kind: "hint" });
+    const senderRow = built.rows.find((r) => r.kind === "sender");
+    if (senderRow) kept.push(senderRow);
+    let cy = 0;
+    for (const r of kept) {
+      const lineH = r.kind === "name" ? r.size * 1.35 : r.kind === "message" ? r.size * 1.6 : r.size * 1.5;
+      cy += lineH; r.y = cy - lineH * 0.25;
+      if (r.kind === "name" || r.kind === "hint") cy += msgSize * 0.45;
+    }
+    built = { rows: kept, totalH: cy };
+  }
   for (let i = 0; i < 8 && built.totalH > maxH; i++) {
     const k = maxH / built.totalH;
     nameSize *= k;
@@ -200,7 +234,7 @@ export function drawFrame(
   if (nameW > w * 0.86) { nameSize *= (w * 0.86) / nameW; built.rows[0].size = nameSize; }
   const cursorY = Math.min(Math.max(ty - built.totalH / 2, h * 0.04), Math.max(h * 0.04, h * 0.97 - built.totalH));
   const rows = built.rows.map((r) => ({ ...r, y: r.y + cursorY }));
-  if (data.message.length > 40) {
+  if (isCover || data.message.length > 40) {
     ctx.save(); ctx.globalAlpha = reveal;
     const pad = msgSize * 0.9, pw = w * 0.9;
     const top = rows[0].y - nameSize * 1.25;
@@ -266,6 +300,21 @@ export function drawFrame(
     charIdx += row.text.length;
   }
   ctx.restore();
+
+  // 長文封面 QR 徽章（右上）：掃碼進專屬連結自己划完整祝福；領取碼不在 QR 裡
+  if (isCover && assets.qr) {
+    const qs = Math.min(w, h) * 0.23, pad = qs * 0.09, labelH = qs * 0.24;
+    const qx = w - qs - pad * 2 - w * 0.03, qy = h * 0.03;
+    ctx.save(); ctx.globalAlpha = reveal;
+    ctx.fillStyle = "#fffaf0";
+    ctx.beginPath(); ctx.roundRect(qx, qy, qs + pad * 2, qs + pad * 2 + labelH, 18); ctx.fill();
+    ctx.strokeStyle = "#c9a35c"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.drawImage(assets.qr, qx + pad, qy + pad, qs, qs);
+    ctx.fillStyle = "#173028"; ctx.textAlign = "center";
+    ctx.font = `700 ${Math.max(15, qs * 0.15)}px 'Noto Sans TC', sans-serif`;
+    ctx.fillText("掃碼划全文", qx + (qs + pad * 2) / 2, qy + qs + pad * 2 + labelH * 0.72);
+    ctx.restore();
+  }
 
   // 信封 intro：緞帶＋封蓋
   if (opts.intro && t < introDur) {

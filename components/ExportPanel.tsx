@@ -169,14 +169,14 @@ export default function ExportPanel({ product, data, design }: {
 
   return (
     <div className="export-panel">
-      <strong>匯出分享（本機產生，不上傳）</strong>
+      <strong>匯出封面預覽（本機產生，不上傳）</strong>
       <div className="experience-actions">
         <button className="btn ghost" disabled={!!busy} onClick={exportPng}>
-          {busy === "png" ? <Loader2 size={16} className="spin" /> : <ImageIcon size={16} />} PNG 靜態圖
+          {busy === "png" ? <Loader2 size={16} className="spin" /> : <ImageIcon size={16} />} PNG 封面圖
         </button>
         <button className="btn ghost" disabled={!!busy} onClick={exportGif}>
           {busy === "gif" ? <Loader2 size={16} className="spin" /> : <Film size={16} />}
-          GIF 動態圖{busy === "gif" ? ` ${progress}%` : ""}
+          GIF 封面動圖{busy === "gif" ? ` ${progress}%` : ""}
         </button>
         <button className="btn ghost" disabled={!!busy} onClick={exportVideo}>
           {busy === "video" ? <Loader2 size={16} className="spin" /> : <Film size={16} />}
@@ -184,6 +184,10 @@ export default function ExportPanel({ product, data, design }: {
         </button>
       </div>
       <small>GIF {dims.gif[0]}×{dims.gif[1]}・8fps・{DURATION} 秒循環，預估 1–4 MB；影片 {dims.vid[0]}×{dims.vid[1]}・30fps，依瀏覽器支援 MP4 或 WebM。</small>
+      {data.message.trim().length > 50 && (
+        <small className="privacy-note">祝福比較長：PNG/GIF/影片只做封面預覽（前 3 行），不把全文擠進圖裡。
+          完整祝福請用專屬禮物連結或 QR 開啟，收件人在卡片裡自己上下划慢慢看{data.shareUrl ? "（封面已附 QR，領取碼不在 QR 裡）" : "；先建立專屬禮物連結，再匯出封面就會附 QR"}。</small>
+      )}
       {note && <p className="success" role="status">{note}</p>}
     </div>
   );
